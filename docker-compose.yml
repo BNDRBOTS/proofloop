@@ -1,0 +1,48 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: proofloop
+      POSTGRES_PASSWORD: proofloop
+      POSTGRES_DB: proofloop
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U proofloop -d proofloop"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - proofloop-db:/var/lib/postgresql/data
+
+  app:
+    build: .
+    command: sh -c "pnpm migrate && pnpm start"
+    environment:
+      DATABASE_URL: postgres://proofloop:proofloop@db:5432/proofloop
+      PROOFLOOP_MASTER_KEY: ${PROOFLOOP_MASTER_KEY}
+      PROOFLOOP_BASE_URL: http://localhost:3000
+      PROOFLOOP_SANDBOX: docker
+      PROOFLOOP_SANDBOX_IMAGE: proofloop/sandbox:1
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  worker:
+    build: .
+    command: pnpm worker
+    environment:
+      DATABASE_URL: postgres://proofloop:proofloop@db:5432/proofloop
+      PROOFLOOP_MASTER_KEY: ${PROOFLOOP_MASTER_KEY}
+      PROOFLOOP_SANDBOX: docker
+      PROOFLOOP_SANDBOX_IMAGE: proofloop/sandbox:1
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  proofloop-db:
