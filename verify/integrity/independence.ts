@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 
-function git(args: string[]): string {
-  return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+function git(args: string[], cwd?: string): string {
+  return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 }
 
 export function assertIndependence(): { commits: number; verifyCommits: number } {
@@ -18,4 +18,16 @@ export function assertIndependence(): { commits: number; verifyCommits: number }
     }
   }
   return { commits: commits.length, verifyCommits };
+}
+
+/** Files written by the last saved version itself. For a merge, only files changed against every parent count. */
+export function lastSavedVersionFiles(cwd = process.cwd()): string[] {
+  const parents = git(["rev-list", "--parents", "-n", "1", "HEAD"], cwd).trim().split(/\s+/).slice(1);
+  if (parents.length === 0) return git(["show", "--pretty=", "--name-only", "HEAD"], cwd).trim().split("\n").filter(Boolean);
+  const sets = parents.map((parent) => new Set(
+    git(["diff", "--name-only", parent, "HEAD"], cwd).trim().split("\n").filter(Boolean),
+  ));
+  let files = [...sets[0]];
+  for (const set of sets.slice(1)) files = files.filter((file) => set.has(file));
+  return files.sort();
 }

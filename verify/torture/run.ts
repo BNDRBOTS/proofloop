@@ -12,6 +12,7 @@ import { GitHubClient } from "../../src/lib/github/client";
 import { publishCheckedChange as publishCheckedChangeImpl, readLocalHead, type RemoteProject } from "../../src/lib/changes/remote";
 import { changedPage, createBranchWithPage, makeGardenRemote } from "../harness/garden";
 import * as finalSha from "../final-sha";
+import { lastSavedVersionFiles } from "../integrity/independence";
 import {
   commitTempGitFile, createTempGitRepo, runChecks, startResponseHelper, textMessage,
   toolMessage, withFakeDocker, writeFakeDocker, type ResponseHelper, type TortureCheck,
@@ -508,6 +509,53 @@ checks.push({
 });
 
 checks.push({
+  name: "audit/merge-commit-does-not-look-like-written-verification",
+  run: () => {
+    const repo = createTempGitRepo("proofloop-merge-audit-", {
+      ".gitignore": ".scratch/\n",
+      "src/app.txt": "application\n",
+      "verify/probe.txt": "verification\n",
+      "docs/base.txt": "base\n",
+    });
+    try {
+      git(["checkout", "-b", "feature"], repo.cwd);
+      commitTempGitFile(repo.cwd, "verify/probe.txt", "feature verification\n");
+      commitTempGitFile(repo.cwd, "src/feature.txt", "feature application\n");
+      git(["checkout", "main"], repo.cwd);
+      commitTempGitFile(repo.cwd, "docs/main.txt", "main evidence\n");
+      git(["merge", "--no-ff", "feature", "-m", "Merge checked work"], repo.cwd);
+      const files = lastSavedVersionFiles(repo.cwd);
+      assert.equal(files.filter((file) => file.startsWith("verify/")).length, 0);
+    } finally {
+      rmSync(repo.cwd, { recursive: true, force: true });
+    }
+  },
+});
+checks.push({
+  name: "audit/merge-resolution-that-writes-verification-is-visible",
+  run: () => {
+    const repo = createTempGitRepo("proofloop-merge-conflict-", {
+      ".gitignore": ".scratch/\n",
+      "src/app.txt": "application\n",
+      "verify/probe.txt": "base\n",
+    });
+    try {
+      git(["checkout", "-b", "feature"], repo.cwd);
+      commitTempGitFile(repo.cwd, "verify/probe.txt", "feature verification\n");
+      git(["checkout", "main"], repo.cwd);
+      commitTempGitFile(repo.cwd, "verify/probe.txt", "main verification\n");
+      try { git(["merge", "--no-ff", "feature", "-m", "Merge conflicting work"], repo.cwd); }
+      catch { /* the conflicting merge is expected before resolution */ }
+      commitTempGitFile(repo.cwd, "verify/probe.txt", "resolved in the merge\n");
+      const files = lastSavedVersionFiles(repo.cwd);
+      assert.ok(files.includes("verify/probe.txt"), "A merge that writes verification code must remain visible to I3.");
+    } finally {
+      rmSync(repo.cwd, { recursive: true, force: true });
+    }
+  },
+});
+
+checks.push({
   name: "risk/coverage-boundaries-and-token-forms",
   run: () => {
     assert.ok(RISK_RULES.length >= 6);
@@ -561,6 +609,7 @@ export async function runTortureSuite(): Promise<void> {
   category("agent-completion/", "AGENT_COMPLETION_TORTURE_OK");
   category("exact-commit/", "EXACT_COMMIT_TORTURE_OK");
   category("docker/", "DOCKER_ISOLATION_TORTURE_OK");
+  category("audit/", "AUDIT_INDEPENDENCE_TORTURE_OK");
   category("github-auth/", "GITHUB_AUTH_TORTURE_OK");
   category("risk/", "RISK_COVERAGE_TORTURE_OK");
   if (result.failures.length > 0) {
