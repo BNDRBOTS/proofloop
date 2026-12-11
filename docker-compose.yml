@@ -24,10 +24,17 @@ services:
       PROOFLOOP_BASE_URL: http://localhost:3000
       PROOFLOOP_SANDBOX: docker
       PROOFLOOP_SANDBOX_IMAGE: proofloop/sandbox:1
-      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
-      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      GITHUB_API_BASE_URL: https://api.github.com
+      GITHUB_GIT_BASE_URL: https://github.com
+      PROOFLOOP_MODEL_BASE_URL: ${PROOFLOOP_MODEL_BASE_URL:-}
+      NODE_EXTRA_CA_CERTS: /etc/ssl/certs/ca-certificates.crt
     ports:
       - "3000:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
     depends_on:
       db:
         condition: service_healthy
@@ -40,6 +47,9 @@ services:
       PROOFLOOP_MASTER_KEY: ${PROOFLOOP_MASTER_KEY}
       PROOFLOOP_SANDBOX: docker
       PROOFLOOP_SANDBOX_IMAGE: proofloop/sandbox:1
+      GITHUB_API_BASE_URL: https://api.github.com
+      GITHUB_GIT_BASE_URL: https://github.com
+      NODE_EXTRA_CA_CERTS: /etc/ssl/certs/ca-certificates.crt
     depends_on:
       db:
         condition: service_healthy

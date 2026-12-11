@@ -1,0 +1,55 @@
+name: ProofLoop gate
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: proofloop
+          POSTGRES_PASSWORD: proofloop
+          POSTGRES_DB: proofloop
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U proofloop -d proofloop"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://proofloop:proofloop@127.0.0.1:5432/proofloop
+      PROOFLOOP_MASTER_KEY: 0000000000000000000000000000000000000000000000000000000000000000
+      PROOFLOOP_BASE_URL: http://127.0.0.1:3000
+      GITHUB_API_BASE_URL: https://api.github.com
+      GITHUB_GIT_BASE_URL: https://github.com
+      NODE_EXTRA_CA_CERTS: /etc/ssl/certs/ca-certificates.crt
+      MODEL_PORT: 4491
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: corepack enable
+      - run: corepack prepare pnpm@10.34.10 --activate
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm migrate
+      - run: pnpm typecheck
+      - run: pnpm build
+      - run: pnpm verify
+      - run: pnpm final-sha
+      - run: pnpm audit:p8.1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: proofloop-evidence
+          path: |
+            docs/EVIDENCE.md
+            verify/final-sha-evidence.json

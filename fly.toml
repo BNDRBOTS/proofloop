@@ -1,0 +1,40 @@
+app = "proofloop"
+primary_region = "phx"
+
+[build]
+
+[env]
+  PORT = "3000"
+  NODE_ENV = "production"
+  PROOFLOOP_SANDBOX = "docker"
+  PROOFLOOP_SANDBOX_IMAGE = "proofloop/sandbox:1"
+  GITHUB_API_BASE_URL = "https://api.github.com"
+  GITHUB_GIT_BASE_URL = "https://github.com"
+  NODE_EXTRA_CA_CERTS = "/etc/ssl/certs/ca-certificates.crt"
+
+[processes]
+  app = "pnpm start"
+  worker = "pnpm worker"
+
+[deploy]
+  release_command = "pnpm migrate"
+
+[[services]]
+  protocol = "tcp"
+  internal_port = 3000
+  processes = ["app"]
+
+  [[services.ports]]
+    port = 80
+    handlers = ["http"]
+
+  [[services.ports]]
+    port = 443
+    handlers = ["tls", "http"]
+
+  [[services.http_checks]]
+    interval = "15s"
+    timeout = "2s"
+    grace_period = "5s"
+    method = "GET"
+    path = "/api/health"

@@ -97,6 +97,10 @@ async function main(): Promise<void> {
       const pages = ["src/app/sign-in/page.tsx", "src/app/app/page.tsx", "src/app/app/actions.ts", "src/app/app/projects/[id]/page.tsx", "src/app/app/changes/[id]/page.tsx", "src/app/app/notices/page.tsx", "src/app/app/proof/[runId]/page.tsx", "src/app/api/health/route.ts"].every((file) => existsSync(file));
       add("P7 APPLICATION PAGES", pages && evidenceText.includes("Compiled successfully") && evidenceText.includes("P7_BROWSER_OK"), "real sign-in, project, decision, notice and proof pages; production build and browser flow proof present");
     }
+    if (phaseNumber >= 8) {
+      const files = ["verify/run-all.ts", "verify/run-unit.ts", "verify/final-sha-check.ts", "verify/final-sha-evidence.json", "verify/p8-1-audit.ts", "verify/integrity/independence.test.ts", "verify/flows/pipeline.test.ts", "verify/browser/app.test.ts", ".github/workflows/proofloop-gate.yml", ".github/workflows/deploy.yml", "fly.toml"].every((file) => existsSync(file));
+      add("P8 CI DEPLOY AND VERIFY", files && evidenceText.includes("P8_VERIFY_OK") && evidenceText.includes("FINAL_SHA_OK"), "required checks, deployment, independent verification suite, full flows, and final-version evidence present");
+    }
     const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
     await client.connect();
     const version = (await client.query("SELECT version()")).rows[0].version as string;
@@ -120,11 +124,16 @@ async function main(): Promise<void> {
     add("DATABASE", version.includes("PostgreSQL 17"), version.split(" on ")[0]);
   }
 
+  if (phase === "P8.1") {
+    add("P8.1 FINAL ACCEPTANCE", checks.every((check) => check.ok) && evidenceText.includes("P8.1 PHASE AUDIT — P8") && evidenceText.includes("P8_VERIFY_OK") && evidenceText.includes("FINAL_SHA_OK"), "P0 through P8 have pasted proof; every invariant and full flow passes");
+  }
+
   const failed = checks.filter((check) => !check.ok);
   console.log(`P8.1 PHASE AUDIT — ${phase}`);
   for (const check of checks) console.log(`${check.ok ? "PASS" : "FAIL"} ${check.label}: ${check.detail}`);
   console.log(`PHASE ${phase}: ${failed.length === 0 ? "DONE WITH PROOF" : "NOT DONE"}`);
   console.log(`NOT DONE: ${futurePhases}`);
+  if (phase === "P8.1" && failed.length === 0) console.log("ALL THINGS PASS");
   if (failed.length > 0) process.exitCode = 1;
 }
 
