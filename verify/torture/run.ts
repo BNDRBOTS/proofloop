@@ -589,6 +589,22 @@ checks.push({
 });
 
 checks.push({
+  name: "model-service/health-and-restart-harness",
+  run: () => {
+    const server = readFileSync("verify/harness/model-server.mjs", "utf8");
+    const supervisor = readFileSync("verify/harness/model.ts", "utf8");
+    const runner = readFileSync("verify/run-all.ts", "utf8");
+    assert.match(server, /\/health/);
+    assert.match(server, /catch \(error\)/);
+    assert.match(supervisor, /ensureHealthy/);
+    assert.match(supervisor, /detached/);
+    assert.match(supervisor, /MODEL_SERVICE_EXIT/);
+    assert.match(runner, /await model\.ensureHealthy\(\)/);
+    assert.match(runner, /runTortureSuite\(\)[\s\S]*startModelService/);
+  },
+});
+
+checks.push({
   name: "risk/coverage-boundaries-and-token-forms",
   run: () => {
     assert.ok(RISK_RULES.length >= 6);
@@ -644,6 +660,7 @@ export async function runTortureSuite(): Promise<void> {
   category("docker/", "DOCKER_ISOLATION_TORTURE_OK");
   category("audit/", "AUDIT_INDEPENDENCE_TORTURE_OK");
   category("deployment/", "DEPLOYMENT_CONFIG_TORTURE_OK");
+  category("model-service/", "MODEL_SERVICE_TORTURE_OK");
   category("github-auth/", "GITHUB_AUTH_TORTURE_OK");
   category("risk/", "RISK_COVERAGE_TORTURE_OK");
   if (result.failures.length > 0) {

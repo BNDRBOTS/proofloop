@@ -1422,3 +1422,56 @@ GITHUB_AUTH_TORTURE_OK checks 1
 RISK_COVERAGE_TORTURE_OK checks 1
 TORTURE_OK checks 24
 ```
+
+
+## Hosted verification helper supervision root fix
+
+Hosted gate run `48804443954` passed all 24 torture checks, then the first real change flow reported `fetch failed` from the local OpenAI-compatible helper. The helper had been started before the adversarial container and HTTP harness work, with no health endpoint, no request isolation, and no supervised process group.
+
+Root fix: the verification helper now runs in its own process group, exposes a real health address, contains request failures instead of terminating the service, logs unexpected exits, and is supervised through `ensureHealthy()` before both the full flows and the browser flow. It starts after the adversarial suite. The production agent runtime and hosted helper-key path are unchanged. A static torture check enforces the health, isolation, restart, and sequencing structure; the final audit requires its marker.
+
+Command: `corepack pnpm verify:torture`
+Exit 0. Output:
+
+```
+
+> proofloop@1.0.0 verify:torture /home/user/proofloop
+> tsx verify/torture/cli.ts
+
+TORTURE_PASS agent-completion/content-only-answer-without-finish
+TORTURE_PASS agent-completion/max-steps-without-finish
+TORTURE_PASS agent-completion/finish-before-work
+TORTURE_PASS agent-completion/finish-with-blank-summary
+TORTURE_PASS agent-completion/finish-not-last-tool
+TORTURE_PASS agent-completion/failed-confirmation-command
+TORTURE_PASS agent-completion/valid-explicit-finish
+TORTURE_PASS exact-commit/local-branch-force-updated-after-verification
+TORTURE_PASS exact-commit/local-live-version-advanced-after-verification
+TORTURE_PASS exact-commit/github-merges-exact-sha-not-mutable-branch
+TORTURE_PASS exact-commit/github-refuses-advanced-live-version
+TORTURE_PASS exact-commit/github-refuses-changed-branch-head
+TORTURE_PASS exact-commit/github-restores-when-merge-tree-differs
+TORTURE_PASS exact-commit/local-refuses-unrelated-parent
+TORTURE_PASS exact-commit/github-refuses-unrelated-parent
+FINAL_SHA_RECORD_OK f4d0d2017ebe 37c30ff582c9
+FINAL_SHA_OK f4d0d2017ebe f4d0d2017ebe
+TORTURE_PASS exact-commit/final-sha-rejects-any-later-saved-version
+TORTURE_PASS docker/network-isolation-and-loopback-bridge
+TORTURE_PASS github-auth/installation-key-resolves-real-actor
+TORTURE_PASS audit/merge-commit-does-not-look-like-written-verification
+TORTURE_PASS audit/merge-resolution-that-writes-verification-is-visible
+TORTURE_PASS audit/reject-mixed-application-and-verification-saved-version
+TORTURE_PASS audit/allow-verification-or-audit-only-saved-version
+TORTURE_PASS deployment/no-credential-failure
+TORTURE_PASS model-service/health-and-restart-harness
+TORTURE_PASS risk/coverage-boundaries-and-token-forms
+AGENT_COMPLETION_TORTURE_OK checks 7
+EXACT_COMMIT_TORTURE_OK checks 9
+DOCKER_ISOLATION_TORTURE_OK checks 1
+AUDIT_INDEPENDENCE_TORTURE_OK checks 4
+DEPLOYMENT_CONFIG_TORTURE_OK checks 1
+MODEL_SERVICE_TORTURE_OK checks 1
+GITHUB_AUTH_TORTURE_OK checks 1
+RISK_COVERAGE_TORTURE_OK checks 1
+TORTURE_OK checks 25
+```

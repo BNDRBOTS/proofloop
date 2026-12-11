@@ -16,9 +16,6 @@ async function main(): Promise<void> {
   const { ensureModel } = await import("./harness/ensure-model");
   const { startModelService } = await import("./harness/model");
   ensureModel();
-  const model = await startModelService(Number(env.MODEL_PORT ?? 4491));
-  env.PROOFLOOP_VERIFY_MODEL_URL = model.url;
-  env.PROOFLOOP_MODEL_BASE_URL = model.url;
   try {
     const { runUnitTests } = await import("./unit/index");
     const { runFlowTests } = await import("./flows/index");
@@ -27,13 +24,21 @@ async function main(): Promise<void> {
     const { assertFinalSha, recordFinalShaVerification } = await import("./final-sha");
     await runUnitTests();
     await runTortureSuite();
-    await runFlowTests();
-    await runBrowserTests();
-    recordFinalShaVerification();
-    assertFinalSha();
-    console.log("P8_VERIFY_OK");
+    const model = await startModelService(Number(env.MODEL_PORT ?? 4491));
+    env.PROOFLOOP_VERIFY_MODEL_URL = model.url;
+    env.PROOFLOOP_MODEL_BASE_URL = model.url;
+    try {
+      await model.ensureHealthy();
+      await runFlowTests();
+      await model.ensureHealthy();
+      await runBrowserTests();
+      recordFinalShaVerification();
+      assertFinalSha();
+      console.log("P8_VERIFY_OK");
+    } finally {
+      model.stop();
+    }
   } finally {
-    model.stop();
     const { closeDatabase } = await import("../src/lib/db/client");
     await closeDatabase();
   }
