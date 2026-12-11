@@ -61,8 +61,9 @@ export async function insertChangeWithVersion(input: {
   decisionKind?: string | null;
   whyText?: string | null;
   diffText?: string;
+  changeId?: string;
 }): Promise<string> {
-  const changeId = newId("chg");
+  const changeId = input.changeId ?? newId("chg");
   await pool.query(
     `INSERT INTO changes (id, project_id, requested_by, request_text, status, base_sha, risk_level,
        risk_reasons, attempts, contract_id, decision_kind, why_text)
