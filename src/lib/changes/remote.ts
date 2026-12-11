@@ -47,6 +47,8 @@ export async function publishCheckedChange(
       if (liveSha !== expectedBaseSha) throw new InternalError("The live version changed while I was checking. Nothing was shipped.");
       const branchSha = await client.headSha(project.owner, project.name, branch);
       if (branchSha !== checkedSha) throw new InternalError("The saved version changed after it was checked. Nothing was shipped.");
+      const parents = await client.commitParentShas(project.owner, project.name, checkedSha);
+      if (parents[0] !== expectedBaseSha) throw new InternalError("The checked version was not made from the live version. Nothing was shipped.");
       const checkedTree = await client.commitTreeSha(project.owner, project.name, checkedSha);
       const mergeSha = await client.mergeExact(project.owner, project.name, checkedSha, project.defaultBranch);
       merged = true;
@@ -66,6 +68,8 @@ export async function publishCheckedChange(
     await git(["fetch", "origin", `refs/heads/${branch}:refs/remotes/origin/${branch}`], work);
     const branchSha = await git(["rev-parse", `refs/remotes/origin/${branch}`], work);
     if (branchSha !== checkedSha) throw new InternalError("The saved version changed after it was checked. Nothing was shipped.");
+    const parents = (await git(["rev-list", "--parents", "-n", "1", checkedSha], work)).split(/\s+/).slice(1);
+    if (parents[0] !== expectedBaseSha) throw new InternalError("The checked version was not made from the live version. Nothing was shipped.");
     await git(["push", "origin", `${checkedSha}:refs/heads/${project.defaultBranch}`], work);
     return checkedSha;
   } finally {

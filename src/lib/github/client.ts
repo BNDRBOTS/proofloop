@@ -158,6 +158,13 @@ export class GitHubClient {
     return result.tree.sha;
   }
 
+  async commitParentShas(owner: string, name: string, sha: string): Promise<string[]> {
+    const result = await this.request<{ parents?: { sha: string }[] }>(
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/git/commits/${encodeURIComponent(sha)}`,
+    );
+    return Array.isArray(result.parents) ? result.parents.map((parent) => parent.sha) : [];
+  }
+
   /** Save an exact checked saved version. A movable name is never used as the merge head. */
   async mergeExact(owner: string, name: string, checkedSha: string, baseBranch: string): Promise<string> {
     if (!/^[0-9a-f]{40}$/.test(checkedSha)) throw new InternalError("The checked saved version is unreadable.");
