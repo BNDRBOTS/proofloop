@@ -797,3 +797,161 @@ The README is the unchanged source of truth. The fixes below change only the con
 6. Hosted required checks: the workflow's 64-zero test key is parsed as YAML numeric `0`. Root fix quotes a fallback key and prefers the deployment secret. Production keeps the encrypted per-project helper key path.
 
 Zero-breakage sequence: commit application root fixes separately from verification down-chain changes, keep every existing test and required check, run the new torture suite until exit 0, run the complete existing unit/flow/browser suite, prove the exact saved version, paste the outputs, wait for hosted required checks, merge, and verify the resulting main tree and hosted checks.
+
+
+## Root fixes for the four deployment gates
+
+Command: `corepack pnpm verify:torture`
+Exit 0 after the root fixes. Output:
+
+```
+
+> proofloop@1.0.0 verify:torture /home/user/proofloop
+> tsx verify/torture/cli.ts
+
+TORTURE_PASS agent-completion/content-only-answer-without-finish
+TORTURE_PASS agent-completion/max-steps-without-finish
+TORTURE_PASS agent-completion/finish-before-work
+TORTURE_PASS agent-completion/finish-with-blank-summary
+TORTURE_PASS agent-completion/finish-not-last-tool
+TORTURE_PASS agent-completion/failed-confirmation-command
+TORTURE_PASS agent-completion/valid-explicit-finish
+TORTURE_PASS exact-commit/local-branch-force-updated-after-verification
+TORTURE_PASS exact-commit/local-live-version-advanced-after-verification
+TORTURE_PASS exact-commit/github-merges-exact-sha-not-mutable-branch
+TORTURE_PASS exact-commit/github-refuses-advanced-live-version
+TORTURE_PASS exact-commit/github-refuses-changed-branch-head
+TORTURE_PASS exact-commit/github-restores-when-merge-tree-differs
+TORTURE_PASS exact-commit/local-refuses-unrelated-parent
+TORTURE_PASS exact-commit/github-refuses-unrelated-parent
+FINAL_SHA_RECORD_OK f422bc8bb7df d8eeebdb41f4
+FINAL_SHA_OK f422bc8bb7df f422bc8bb7df
+TORTURE_PASS exact-commit/final-sha-rejects-any-later-saved-version
+TORTURE_PASS docker/network-isolation-and-loopback-bridge
+TORTURE_PASS risk/coverage-boundaries-and-token-forms
+AGENT_COMPLETION_TORTURE_OK checks 7
+EXACT_COMMIT_TORTURE_OK checks 9
+DOCKER_ISOLATION_TORTURE_OK checks 1
+RISK_COVERAGE_TORTURE_OK checks 1
+TORTURE_OK checks 18
+```
+
+Command sequence: `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm verify`, `corepack pnpm final-sha`, `git status --short --branch`, `git log --oneline -1`
+Exit 0 for every command. Output:
+
+```
+--- TYPECHECK ---
+
+> proofloop@1.0.0 typecheck /home/user/proofloop
+> tsc --noEmit
+
+--- BUILD ---
+
+> proofloop@1.0.0 build /home/user/proofloop
+> next build
+
+   ▲ Next.js 15.5.29
+   - Experiments (use with caution):
+     · serverActions
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 64s
+   Skipping linting
+   Checking validity of types ...
+   Collecting page data ...
+   Generating static pages (0/4) ...
+   Generating static pages (1/4)
+   Generating static pages (2/4)
+   Generating static pages (3/4)
+ ✓ Generating static pages (4/4)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                 Size  First Load JS
+┌ ○ /                                      178 B         106 kB
+├ ○ /_not-found                            134 B         103 kB
+├ ƒ /api/auth/github                       134 B         103 kB
+├ ƒ /api/health                            134 B         103 kB
+├ ƒ /app                                   178 B         106 kB
+├ ƒ /app/changes/[id]                      178 B         106 kB
+├ ƒ /app/notices                           134 B         103 kB
+├ ƒ /app/projects/[id]                     178 B         106 kB
+├ ƒ /app/proof/[runId]                     178 B         106 kB
+└ ƒ /sign-in                               134 B         103 kB
++ First Load JS shared by all             103 kB
+  ├ chunks/433-a24d716c9bcc8ba6.js       46.6 kB
+  ├ chunks/8467c1f6-1d8424b721e2c2e6.js  54.2 kB
+  └ other shared chunks (total)           1.9 kB
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+--- FULL VERIFY ---
+
+> proofloop@1.0.0 verify /home/user/proofloop
+> tsx verify/run-all.ts
+
+MODEL_READY_EXISTS 9ee11adf7379
+PLAIN_ENGLISH_UNIT_OK copy 135 pages 13
+RISK_UNIT_OK rules 6
+FINAL_SHA_UNIT_OK 66222af2ac4f
+CONTRACT_UNIT_OK e7a3fde323a0
+EVIDENCE_UNIT_OK 5573f60bbea9
+AGENT_UNIT_OK read_file,write_file,list_files,run_command,finish
+SANDBOX_UNIT_OK 080e78b9f40b
+DATABASE_UNIT_OK PostgreSQL 17.12 triggers 10
+UNIT_TESTS_OK
+TORTURE_PASS agent-completion/content-only-answer-without-finish
+TORTURE_PASS agent-completion/max-steps-without-finish
+TORTURE_PASS agent-completion/finish-before-work
+TORTURE_PASS agent-completion/finish-with-blank-summary
+TORTURE_PASS agent-completion/finish-not-last-tool
+TORTURE_PASS agent-completion/failed-confirmation-command
+TORTURE_PASS agent-completion/valid-explicit-finish
+TORTURE_PASS exact-commit/local-branch-force-updated-after-verification
+TORTURE_PASS exact-commit/local-live-version-advanced-after-verification
+TORTURE_PASS exact-commit/github-merges-exact-sha-not-mutable-branch
+TORTURE_PASS exact-commit/github-refuses-advanced-live-version
+TORTURE_PASS exact-commit/github-refuses-changed-branch-head
+TORTURE_PASS exact-commit/github-restores-when-merge-tree-differs
+TORTURE_PASS exact-commit/local-refuses-unrelated-parent
+TORTURE_PASS exact-commit/github-refuses-unrelated-parent
+FINAL_SHA_RECORD_OK 124f1e537b4b da05dccda984
+FINAL_SHA_OK 124f1e537b4b 124f1e537b4b
+TORTURE_PASS exact-commit/final-sha-rejects-any-later-saved-version
+TORTURE_PASS docker/network-isolation-and-loopback-bridge
+TORTURE_PASS risk/coverage-boundaries-and-token-forms
+AGENT_COMPLETION_TORTURE_OK checks 7
+EXACT_COMMIT_TORTURE_OK checks 9
+DOCKER_ISOLATION_TORTURE_OK checks 1
+RISK_COVERAGE_TORTURE_OK checks 1
+TORTURE_OK checks 18
+CONTRACT_FLOW_OK 1ace36ca1358
+PIPELINE_FLOW_OK base a3ae56bcae6e final 6e7ef2d16e40 live 6e7ef2d16e40
+PIPELINE_EVIDENCE_OK 7 artifacts 4cac76255641 7 artifacts b90a5f8e8620 7 artifacts 6022c6d5461b
+AUTO_SHIP_FLOW_OK no person in the loop
+VERIFICATION_FLOW_OK CHANGE 7 artifacts 4cac76255641 | AFTER_SHIPPING 7 artifacts b90a5f8e8620 | UNDO 7 artifacts 6022c6d5461b
+UNDO_FLOW_OK reverted a0861f47c542 7 artifacts 6022c6d5461b
+HIGH_RISK_FLOW_OK decision aca18a11 live bb9c0fa94901
+FAILED_CHECK_FLOW_OK artifacts 5
+UNPROVABLE_FLOW_OK run 74447a21
+INDEPENDENCE_FLOW_OK commits 40 verification commits 11
+FLOW_TESTS_OK
+BROWSER_APP_OK signed in as BNDRBOTS pictures 3 proof 438ab5201242
+FINAL_SHA_RECORD_OK 66222af2ac4f efd2c3c0a16d
+FINAL_SHA_OK 66222af2ac4f 66222af2ac4f
+P8_VERIFY_OK
+--- FINAL SHA ---
+
+> proofloop@1.0.0 final-sha /home/user/proofloop
+> tsx verify/final-sha-check.ts
+
+FINAL_SHA_OK 66222af2ac4f 66222af2ac4f
+--- STATUS ---
+## arena/130e5df8-proofloop...origin/arena/130e5df8-proofloop [ahead 6]
+--- HEAD ---
+66222af Prove exact parent checks in real shipping flows; 18 torture checks exit 0
+```
+
+The application fixes and the verification down-chain fixes were kept in separate saved versions. `README.md` remained unchanged.
