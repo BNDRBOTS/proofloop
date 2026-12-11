@@ -260,3 +260,36 @@ PASS DATABASE: PostgreSQL 17.12
 PHASE P3: DONE WITH PROOF
 NOT DONE: P4, P5, P6, P7, P8
 ```
+
+## P4 — Real GitHub service, sandboxes, helper tool loop, agreed checks
+
+Command: `corepack pnpm typecheck`
+Exit 0. Output:
+
+```
+> proofloop@1.0.0 typecheck /home/user/proofloop
+> tsc --noEmit
+
+```
+
+Command: `NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt PROOFLOOP_SANDBOX=local corepack pnpm exec tsx .scratch/p4test.ts`
+Exit 0. The scratch script started a real local TinyLlama model service, a real isolated worktree, a real app, and a real read-only GitHub REST call. Output:
+
+```
+[model] MODEL_READY
+[model] MODEL_SERVER_READY 4391
+SANDBOX_OK [ 'app/page.html' ]
+START_APP_OK http://127.0.0.1:4392
+AGENT_LOOP_OK I changed the page heading to Welcome to the garden.
+SANDBOX_COMMIT_OK 839bf9909ed6
+GITHUB_REST_OK BNDRBOTS main 024191ff38c8
+CONTRACT_OK 3 steps
+P4_TEST_OK
+```
+
+Command: `git log --oneline -1`
+Exit 0. Output:
+
+```
+4afac07 Add real GitHub, sandbox, helper loop, and checks; typecheck and live proof exit 0
+```
