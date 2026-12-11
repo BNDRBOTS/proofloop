@@ -362,3 +362,33 @@ Exit 0. Output:
 ```
 43dc2ca Add real-browser verification and sealed evidence; live proof exit 0
 ```
+
+## P8.1 phase audit for P5
+
+Command: `corepack pnpm phase-audit P5`
+Exit 0. Output:
+
+```
+P8.1 PHASE AUDIT — P5
+PASS I2 REAL IMPLEMENTATION: forbidden marker scan over 33 source files: PASS
+PASS I7 PLAIN-ENGLISH LAW: copy strings=114 banned=0; buttons=17 non-verbs=0; pages=6 banned=0
+PASS I4 FINAL-SHA LAW: worktree clean: true
+PASS SOURCE OF TRUTH: README.md unchanged from HEAD
+PASS I3 VERIFICATION INDEPENDENCE: last commit files=1; verify/ files=0
+PASS P2 NO SKIPPED FEATURE: feature maps=9
+PASS P4 DECISIONS: substitution rows=10
+PASS P3 NO HEDGED STATUS: evidence text has no hedged status
+PASS I1 EVIDENCE LAW: pasted command output present
+PASS P1 FIX APPLICATION CODE: no verification, lint, or CI check weakened in this phase
+PASS P5 NO RAW ERRORS: error boundary and server-side logger present
+PASS P3 RISK AND GATES: deterministic risk rules=6; final-saved-version, gate, and evidence modules present
+PASS P4 SANDBOX AND AGENT: real helper tools=5; GitHub, both workspaces, checks, and container files present
+PASS P5 VERIFICATION RUNNER: real browser, sealed evidence runner, and agreed start command present
+PASS I5 MERGE GATE LAW: required triggers=10 present=10; queue functions=3
+PASS I6 ROLLBACK LAW: undo gate and after-shipping job triggers present
+PASS I8 SECRETS/DATA LAW: plain-English notification constraint=1; tables=15
+PASS P6 NO ROUTINE HUMAN GATE: routine passing check enqueues shipping with no person in the loop
+PASS DATABASE: PostgreSQL 17.12
+PHASE P5: DONE WITH PROOF
+NOT DONE: P6, P7, P8
+```
