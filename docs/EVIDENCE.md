@@ -1167,3 +1167,51 @@ RISK_COVERAGE_TORTURE_OK checks 1
 TORTURE_OK checks 18
 --- DIFF CHECK ---
 ```
+
+
+## Hosted-runner Unix socket path root fix
+
+Hosted gate run `48796423575` exposed one remaining container-bridge failure:
+
+```
+TORTURE_FAIL docker/network-isolation-and-loopback-bridge: I could not open the app in the private workspace.
+TORTURE_FAILED 1
+P8_VERIFY_FAILED TORTURE_FAILED 1
+```
+
+Root cause: the host-side bridge connected to an absolute Unix socket path inside the mounted workspace. The hosted runner's longer checkout path exceeded the platform Unix socket path limit, while the container-side bridge used a short relative path. Root fix: the host bridge now uses a short `/tmp` symbolic link to the workspace's `.proofloop` directory, the container bridge keeps its relative socket path, and the existing container torture check uses a deliberately long workspace path. No verification was weakened.
+
+Command: `corepack pnpm verify:torture`
+Exit 0. Output:
+
+```
+
+> proofloop@1.0.0 verify:torture /home/user/proofloop
+> tsx verify/torture/cli.ts
+
+TORTURE_PASS agent-completion/content-only-answer-without-finish
+TORTURE_PASS agent-completion/max-steps-without-finish
+TORTURE_PASS agent-completion/finish-before-work
+TORTURE_PASS agent-completion/finish-with-blank-summary
+TORTURE_PASS agent-completion/finish-not-last-tool
+TORTURE_PASS agent-completion/failed-confirmation-command
+TORTURE_PASS agent-completion/valid-explicit-finish
+TORTURE_PASS exact-commit/local-branch-force-updated-after-verification
+TORTURE_PASS exact-commit/local-live-version-advanced-after-verification
+TORTURE_PASS exact-commit/github-merges-exact-sha-not-mutable-branch
+TORTURE_PASS exact-commit/github-refuses-advanced-live-version
+TORTURE_PASS exact-commit/github-refuses-changed-branch-head
+TORTURE_PASS exact-commit/github-restores-when-merge-tree-differs
+TORTURE_PASS exact-commit/local-refuses-unrelated-parent
+TORTURE_PASS exact-commit/github-refuses-unrelated-parent
+FINAL_SHA_RECORD_OK be51299d3436 04e4a6a2cf9d
+FINAL_SHA_OK be51299d3436 be51299d3436
+TORTURE_PASS exact-commit/final-sha-rejects-any-later-saved-version
+TORTURE_PASS docker/network-isolation-and-loopback-bridge
+TORTURE_PASS risk/coverage-boundaries-and-token-forms
+AGENT_COMPLETION_TORTURE_OK checks 7
+EXACT_COMMIT_TORTURE_OK checks 9
+DOCKER_ISOLATION_TORTURE_OK checks 1
+RISK_COVERAGE_TORTURE_OK checks 1
+TORTURE_OK checks 18
+```
