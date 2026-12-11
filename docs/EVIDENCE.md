@@ -719,3 +719,43 @@ PASS DATABASE: PostgreSQL 17.12
 PHASE P8: DONE WITH PROOF
 NOT DONE: NONE
 ```
+
+
+## P8.1 final integrity audit
+
+Command: `corepack pnpm audit:p8.1`
+Exit 0. Output:
+
+```
+
+> proofloop@1.0.0 audit:p8.1 /home/user/proofloop
+> tsx verify/p8-1-audit.ts
+
+P8.1 PHASE AUDIT — P8.1
+PASS I2 REAL IMPLEMENTATION: forbidden marker scan over 53 source files: PASS
+PASS I7 PLAIN-ENGLISH LAW: copy strings=135 banned=0; buttons=19 non-verbs=0; pages=13 banned=0
+PASS I4 FINAL-SHA LAW: worktree clean: true
+PASS SOURCE OF TRUTH: README.md unchanged from HEAD
+PASS I3 VERIFICATION INDEPENDENCE: last commit files=1; verify/ files=0
+PASS P2 NO SKIPPED FEATURE: feature maps=9
+PASS P4 DECISIONS: substitution rows=12
+PASS P3 NO HEDGED STATUS: evidence text has no hedged status
+PASS I1 EVIDENCE LAW: pasted command output present
+PASS P1 FIX APPLICATION CODE: no verification, lint, or CI check weakened in this phase
+PASS P5 NO RAW ERRORS: error boundary and server-side logger present
+PASS P3 RISK AND GATES: deterministic risk rules=6; final-saved-version, gate, and evidence modules present
+PASS P4 SANDBOX AND AGENT: real helper tools=5; GitHub, both workspaces, checks, and container files present
+PASS P5 VERIFICATION RUNNER: real browser, sealed evidence runner, and agreed start command present
+PASS P6 PIPELINE AND UNDO: real worker, automatic shipping, after-shipping check, one-click undo, notices, and live flow proof present
+PASS P7 APPLICATION PAGES: real sign-in, project, decision, notice and proof pages; production build and browser flow proof present
+PASS P8 CI DEPLOY AND VERIFY: required checks, deployment, independent verification suite, full flows, and final-version evidence present
+PASS I5 MERGE GATE LAW: required triggers=10 present=10; queue functions=3
+PASS I6 ROLLBACK LAW: undo gate and after-shipping job triggers present
+PASS I8 SECRETS/DATA LAW: plain-English notification constraint=1; tables=16
+PASS P6 NO ROUTINE HUMAN GATE: routine passing check enqueues shipping with no person in the loop
+PASS DATABASE: PostgreSQL 17.12
+PASS P8.1 FINAL ACCEPTANCE: P0 through P8 have pasted proof; every invariant and full flow passes
+PHASE P8.1: DONE WITH PROOF
+NOT DONE: NONE
+ALL THINGS PASS
+```
