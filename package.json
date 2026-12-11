@@ -16,8 +16,9 @@
     "db:standalone": "tsx scripts/standalone-db.ts",
     "verify": "tsx verify/run-all.ts",
     "verify:unit": "tsx verify/run-unit.ts",
-    "audit:p8.1": "tsx verify/p8-1-audit.ts",
-    "final-sha": "tsx verify/final-sha-check.ts"
+    "audit:p8.1": "tsx scripts/phase-audit.ts P8.1",
+    "final-sha": "tsx verify/final-sha-check.ts",
+    "phase-audit": "tsx scripts/phase-audit.ts"
   },
   "dependencies": {
     "@sparticuz/chromium": "158.0.1",

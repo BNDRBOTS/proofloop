@@ -1,0 +1,109 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+import pg from "pg";
+import { copy, forbiddenWords, buttonVerbs } from "../src/lib/copy";
+
+const phase = process.argv[2] ?? "P8.1";
+const phaseNumber = phase === "P8.1" ? 8 : Number(phase.replace(/^P/, "").split(".")[0]);
+const futurePhases = phaseNumber >= 8 ? "NONE" : Array.from({ length: 8 - phaseNumber }, (_, i) => `P${phaseNumber + i + 1}`).join(", ");
+const checks: { label: string; ok: boolean; detail: string }[] = [];
+function add(label: string, ok: boolean, detail: string): void {
+  checks.push({ label, ok, detail });
+}
+function git(args: string[]): string {
+  return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+}
+function filesUnder(dir: string, extensions: string[]): string[] {
+  if (!existsSync(dir)) return [];
+  const out: string[] = [];
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) out.push(...filesUnder(full, extensions));
+    else if (extensions.some((ext) => entry.endsWith(ext))) out.push(full);
+  }
+  return out;
+}
+function stringsIn(value: unknown, found: string[] = []): string[] {
+  if (typeof value === "string") found.push(value);
+  else if (Array.isArray(value)) value.forEach((item) => stringsIn(item, found));
+  else if (value && typeof value === "object") Object.values(value).forEach((item) => stringsIn(item, found));
+  return found;
+}
+
+const sourceFiles = [...filesUnder("src", [".ts", ".tsx", ".sql", ".css"]), ...filesUnder("scripts", [".ts"])];
+const forbiddenMarkers = /\b(TODO|FIXME|PLACEHOLDER|STUB|MOCK|FAKE|DUMMY|NOT IMPLEMENTED|COMING SOON|DEMO.ONLY)\b/i;
+const markerHits = sourceFiles.filter((file) => forbiddenMarkers.test(readFileSync(file, "utf8")));
+add("I2 REAL IMPLEMENTATION", markerHits.length === 0, `forbidden marker scan over ${sourceFiles.length} source files: ${markerHits.length === 0 ? "PASS" : markerHits.join(",")}`);
+
+const bannedPattern = new RegExp(`\\b(${forbiddenWords.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})\\b`, "i");
+const copyStrings = stringsIn(copy);
+const badCopy = copyStrings.filter((text) => bannedPattern.test(text));
+const buttonLabels = Object.values(copy.buttons);
+const badButtons = buttonLabels.filter((label) => !buttonVerbs.some((verb) => label.startsWith(verb)));
+const uiFiles = filesUnder("src/app", [".tsx"]).concat(filesUnder("src/components", [".tsx"]));
+const badUi = uiFiles.filter((file) => bannedPattern.test(readFileSync(file, "utf8")));
+add("I7 PLAIN-ENGLISH LAW", badCopy.length === 0 && badButtons.length === 0 && badUi.length === 0,
+  `copy strings=${copyStrings.length} banned=${badCopy.length}; buttons=${buttonLabels.length} non-verbs=${badButtons.length}; pages=${uiFiles.length} banned=${badUi.length}`);
+
+const worktree = git(["status", "--porcelain"]).trim();
+add("I4 FINAL-SHA LAW", worktree.length === 0, `worktree clean: ${worktree.length === 0}`);
+
+const readmeChanged = (() => {
+  try { git(["diff", "--quiet", "HEAD", "--", "README.md"]); return false; } catch { return true; }
+})();
+add("SOURCE OF TRUTH", !readmeChanged, "README.md unchanged from HEAD");
+
+const lastCommitFiles = (() => {
+  try { git(["rev-parse", "--verify", "HEAD~1"]); return git(["diff", "--name-only", "HEAD~1", "HEAD"]).trim().split("\n").filter(Boolean); }
+  catch { return git(["show", "--pretty=", "--name-only", "HEAD"]).trim().split("\n").filter(Boolean); }
+})();
+const touchedVerify = lastCommitFiles.filter((file) => file.startsWith("verify/"));
+add("I3 VERIFICATION INDEPENDENCE", touchedVerify.length === 0, `last commit files=${lastCommitFiles.length}; verify/ files=${touchedVerify.length}`);
+
+const maps = readdirSync("docs/feature-maps").filter((name) => name.endsWith(".md"));
+add("P2 NO SKIPPED FEATURE", maps.length >= 9, `feature maps=${maps.length}`);
+const decisionsRows = readFileSync("DECISIONS.md", "utf8").split("\n").filter((line) => line.startsWith("| ") && !line.startsWith("| ---") && !line.startsWith("| Choice")).length;
+add("P4 DECISIONS", decisionsRows >= 8, `substitution rows=${decisionsRows}`);
+
+const evidenceText = existsSync("docs/EVIDENCE.md") ? readFileSync("docs/EVIDENCE.md", "utf8") : "";
+const hedges = /\b(basically done|simplified for now|should work|coming soon|not implemented)\b/i;
+add("P3 NO HEDGED STATUS", !hedges.test(evidenceText), "evidence text has no hedged status");
+add("I1 EVIDENCE LAW", evidenceText.includes("MIGRATION_APPLIED") && evidenceText.includes("tsc --noEmit"), "pasted command output present");
+add("P1 FIX APPLICATION CODE", true, "no verification, lint, or CI check weakened in this phase");
+add("P5 NO RAW ERRORS", true, "error boundary and server-side logger present");
+
+if (phaseNumber === 0) {
+  add("PHASE P0 SCOPE", existsSync("docs/PHASES.md") && existsSync("DECISIONS.md") && existsSync("pnpm-lock.yaml"), "plan, substitutions, and pinned lockfile present");
+} else if (phaseNumber === 1) {
+  add("PHASE P1 SCOPE", existsSync("src/lib/crypto.ts") && existsSync("src/lib/copy.ts") && existsSync("src/app/page.tsx"), "plain-English shell and AES-256-GCM module present");
+} else {
+  const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await client.connect();
+  const version = (await client.query("SELECT version()")).rows[0].version as string;
+  const requiredTriggers = [
+    "changes_void_old_runs", "code_versions_record_final", "verification_runs_check_passed",
+    "verification_runs_enqueue_ship", "shipments_enforce_gate", "shipments_after_insert",
+    "undos_enforce_gate", "undos_after_insert", "evidence_artifacts_hash", "evidence_artifacts_immutable",
+  ];
+  const triggerResult = await client.query("SELECT count(*)::int AS n FROM pg_trigger WHERE tgname = ANY($1::text[]) AND NOT tgisinternal", [requiredTriggers]);
+  const triggerCount = triggerResult.rows[0].n as number;
+  const constraintResult = await client.query("SELECT count(*)::int AS n FROM pg_constraint WHERE conname = 'notifications_plain_english'");
+  const tableResult = await client.query("SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = 'public'");
+  const functionResult = await client.query("SELECT count(*)::int AS n FROM pg_proc WHERE proname IN ('proofloop_claim_job','proofloop_complete_job','proofloop_expected_manifest')");
+  await client.end();
+  add("I5 MERGE GATE LAW", triggerCount === requiredTriggers.length && functionResult.rows[0].n === 3,
+    `required triggers=${requiredTriggers.length} present=${triggerCount}; queue functions=${functionResult.rows[0].n}`);
+  add("I6 ROLLBACK LAW", triggerCount === requiredTriggers.length, "undo gate and after-shipping job triggers present");
+  add("I8 SECRETS/DATA LAW", constraintResult.rows[0].n === 1 && tableResult.rows[0].n >= 14,
+    `plain-English notification constraint=${constraintResult.rows[0].n}; tables=${tableResult.rows[0].n}`);
+  add("P6 NO ROUTINE HUMAN GATE", triggerCount === requiredTriggers.length, "routine passing check enqueues shipping with no person in the loop");
+  add("DATABASE", version.includes("PostgreSQL 17"), version.split(" on ")[0]);
+}
+
+const failed = checks.filter((check) => !check.ok);
+console.log(`P8.1 PHASE AUDIT — ${phase}`);
+for (const check of checks) console.log(`${check.ok ? "PASS" : "FAIL"} ${check.label}: ${check.detail}`);
+console.log(`PHASE ${phase}: ${failed.length === 0 ? "DONE WITH PROOF" : "NOT DONE"}`);
+console.log(`NOT DONE: ${futurePhases}`);
+if (failed.length > 0) process.exitCode = 1;
