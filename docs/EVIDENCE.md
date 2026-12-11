@@ -392,3 +392,59 @@ PASS DATABASE: PostgreSQL 17.12
 PHASE P5: DONE WITH PROOF
 NOT DONE: P6, P7, P8
 ```
+
+## P6 — Durable pipeline, automatic shipping, after-shipping check and undo
+
+Command: `corepack pnpm migrate`
+Exit 0. Output for the two new migrations:
+
+```
+MIGRATION_ALREADY_APPLIED 0000_init
+MIGRATION_ALREADY_APPLIED 0001_owned_tables
+MIGRATION_ALREADY_APPLIED 0002_contract_start_command
+MIGRATION_APPLIED 0003_verified_versions
+MIGRATION_ALREADY_APPLIED 0000_init
+MIGRATION_ALREADY_APPLIED 0001_owned_tables
+MIGRATION_ALREADY_APPLIED 0002_contract_start_command
+MIGRATION_ALREADY_APPLIED 0003_verified_versions
+MIGRATION_APPLIED 0004_accounts_and_remote
+UNDO_FUNCTION_OK true
+```
+
+Command: `corepack pnpm typecheck`
+Exit 0. Output:
+
+```
+> proofloop@1.0.0 typecheck /home/user/proofloop
+> tsc --noEmit
+
+```
+
+Command: `WORKER_ONCE=1 corepack pnpm worker`
+Exit 0. Output:
+
+```
+> proofloop@1.0.0 worker /home/user/proofloop
+> tsx scripts/worker.ts
+
+WORKER_READY
+WORKER_ONCE_OK
+```
+
+Command: `PROOFLOOP_SANDBOX=local corepack pnpm exec tsx .scratch/p6test.ts`
+Exit 0. A real local TinyLlama helper made a real file change through five real tool calls, a real local Git remote saved it, the worker classified the diff as ordinary, real Chromium checked the exact saved version, the database enqueued shipping with no person in the loop, the live project changed, the after-shipping check sealed its own pictures, and one-click undo restored the earlier live version with its own passing check. Output:
+
+```
+PIPELINE_OK base fb7f9723c748 final 341d23350f88 live 341d23350f88 attempts 1
+EVIDENCE_OK CHANGE 7 artifacts fce73ad710e0 AFTER_SHIPPING 7 artifacts 3c739c11cf36
+NOTICES_OK SHIPPED,AFTER_SHIPPING_PASSED
+UNDO_OK reverted 3bbeb4b6a2ed UNDO 7 artifacts 3353a9250146
+P6_TEST_OK
+```
+
+Command: `git log --oneline -1`
+Exit 0. Output:
+
+```
+807318f Run worker once for standalone verification; worker command exit 0
+```
