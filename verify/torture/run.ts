@@ -596,6 +596,9 @@ checks.push({
     const runner = readFileSync("verify/run-all.ts", "utf8");
     assert.match(server, /\/health/);
     assert.match(server, /catch \(error\)/);
+    assert.match(server, /validatedInference/);
+    assert.match(server, /model\.createContext/);
+    assert.match(server, /MODEL_STRICT_GRAMMAR_RECOVERED/);
     assert.match(supervisor, /ensureHealthy/);
     assert.match(supervisor, /detached/);
     assert.match(supervisor, /MODEL_SERVICE_EXIT/);
