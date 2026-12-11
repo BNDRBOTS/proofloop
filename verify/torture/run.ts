@@ -415,7 +415,7 @@ checks.push({
   name: "docker/network-isolation-and-loopback-bridge",
   run: async () => {
     const remote = makeGardenRemote("docker-network");
-    const root = resolve(".proofloop-data/torture-docker");
+    const root = resolve(".proofloop-data", "a-very-long-workspace-path-to-expose-absolute-unix-socket-path-limits", "torture-docker");
     mkdirSync(root, { recursive: true });
     const id = "torture-docker";
     const fake = writeFakeDocker();
