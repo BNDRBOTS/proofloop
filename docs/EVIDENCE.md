@@ -479,3 +479,67 @@ PASS DATABASE: PostgreSQL 17.12
 PHASE P6: DONE WITH PROOF
 NOT DONE: P7, P8
 ```
+
+## P7 — Application pages, sign-in, proof viewer and production build
+
+Command: `corepack pnpm typecheck`
+Exit 0. Output:
+
+```
+> proofloop@1.0.0 typecheck /home/user/proofloop
+> tsc --noEmit
+
+```
+
+Command: `corepack pnpm build`
+Exit 0. Output:
+
+```
+> proofloop@1.0.0 build /home/user/proofloop
+> next build
+
+   ▲ Next.js 15.5.29
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 19.9s
+   Skipping linting
+   Checking validity of types ...
+   Collecting page data ...
+   Generating static pages (4/4)
+ ✓ Generating static pages (4/4)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                 Size  First Load JS
+┌ ○ /                                      178 B         106 kB
+├ ○ /_not-found                            134 B         103 kB
+├ ƒ /api/auth/github                       134 B         103 kB
+├ ƒ /api/health                            134 B         103 kB
+├ ƒ /app                                   178 B         106 kB
+├ ƒ /app/changes/[id]                      178 B         106 kB
+├ ƒ /app/notices                           134 B         103 kB
+├ ƒ /app/projects/[id]                     178 B         106 kB
+├ ƒ /app/proof/[runId]                     178 B         106 kB
+└ ƒ /sign-in                               134 B         103 kB
++ First Load JS shared by all             103 kB
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+```
+
+Command: `corepack pnpm start` (long-running server)
+Output included `✓ Ready in 327ms`. The server was left running for the real browser flow.
+
+Command: `NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt corepack pnpm exec tsx .scratch/p7browser.ts`
+Exit 0. Real Chromium signed in with a real GitHub key, connected the real `BNDRBOTS/proofloop` project, agreed the proposed checks, saved an encrypted helper key, opened a real sealed proof with three pictures, and marked a notice as read. Output:
+
+```
+P7_BROWSER_OK signed in as BNDRBOTS pictures 3 proof c6c7e05674b7
+```
+
+Command: `git log --oneline -1`
+Exit 0. Output:
+
+```
+a7e235e Build plain-English application pages and proof viewer; build and browser flow exit 0
+```
