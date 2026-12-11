@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createServer, type Server } from "node:http";
+import type { Socket } from "node:net";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -52,6 +53,7 @@ async function startGitHubStub(input: {
   mergeSha: string;
 }): Promise<GitHubStub> {
   const state = { ...input, merges: [] as Record<string, unknown>[], restores: [] as Record<string, unknown>[] };
+  const sockets = new Set<Socket>();
   const server: Server = createServer(async (request, response) => {
     const path = decodeURIComponent((request.url ?? "").split("?")[0]);
     const json = (value: unknown, status = 200) => { response.writeHead(status, { "Content-Type": "application/json" }); response.end(JSON.stringify(value)); };
@@ -77,6 +79,10 @@ async function startGitHubStub(input: {
     }
     json({ message: `unexpected ${request.method} ${path}` }, 404);
   });
+  server.on("connection", (socket) => {
+    sockets.add(socket);
+    socket.on("close", () => sockets.delete(socket));
+  });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("The GitHub test address is missing.");
@@ -89,7 +95,12 @@ async function startGitHubStub(input: {
     trees: state.trees,
     merges: state.merges,
     restores: state.restores,
-    stop: async () => { server.closeAllConnections?.(); await new Promise<void>((done) => server.close(() => done())); },
+    stop: async () => {
+      for (const socket of sockets) socket.destroy();
+      sockets.clear();
+      server.closeAllConnections?.();
+      await new Promise<void>((done) => server.close(() => done()));
+    },
   };
 }
 
@@ -453,7 +464,7 @@ checks.push({
   },
 });
 
-async function main(): Promise<void> {
+export async function runTortureSuite(): Promise<void> {
   const result = await runChecks(checks);
   const category = (prefix: string, marker: string) => {
     const names = checks.filter((check) => check.name.startsWith(prefix)).map((check) => check.name);
@@ -466,13 +477,7 @@ async function main(): Promise<void> {
   if (result.failures.length > 0) {
     console.log(`TORTURE_FAILED ${result.failures.length}`);
     for (const failure of result.failures) console.log(`TORTURE_DETAIL ${failure}`);
-    process.exitCode = 1;
-    return;
+    throw new Error(`TORTURE_FAILED ${result.failures.length}`);
   }
   console.log("TORTURE_OK", `checks ${checks.length}`);
 }
-
-main().catch((error) => {
-  console.error("TORTURE_RUNNER_FAILED", error instanceof Error ? error.message : String(error));
-  process.exitCode = 1;
-});

@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createServer, type Server } from "node:http";
+import type { Socket } from "node:net";
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -30,6 +31,7 @@ export type ResponseHelper = { url: string; requests: number; stop: () => Promis
 export async function startResponseHelper(responses: unknown[]): Promise<ResponseHelper> {
   let index = 0;
   let requests = 0;
+  const sockets = new Set<Socket>();
   const server: Server = createServer((request, response) => {
     if (request.method !== "POST" || request.url !== "/chat/completions") {
       response.writeHead(404).end();
@@ -41,13 +43,22 @@ export async function startResponseHelper(responses: unknown[]): Promise<Respons
     response.writeHead(200, { "Content-Type": "application/json" });
     response.end(JSON.stringify(body ?? { choices: [{ message: { content: "No answer." } }] }));
   });
+  server.on("connection", (socket) => {
+    sockets.add(socket);
+    socket.on("close", () => sockets.delete(socket));
+  });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("The helper address is missing.");
   return {
     url: `http://127.0.0.1:${address.port}`,
     get requests() { return requests; },
-    stop: async () => { server.closeAllConnections?.(); await new Promise<void>((done) => server.close(() => done())); },
+    stop: async () => {
+      for (const socket of sockets) socket.destroy();
+      sockets.clear();
+      server.closeAllConnections?.();
+      await new Promise<void>((done) => server.close(() => done()));
+    },
   };
 }
 
@@ -133,7 +144,7 @@ if (argv[0] === "exec") {
   const container = argv[i++];
   const command = argv.slice(i);
   if (!command.length) process.exit(0);
-  const internalPort = Number(env.PORT || 0) + 10000;
+  const internalPort = Number(env.PROOFLOOP_BRIDGE_PORT || env.PORT || 0) + 10000;
   if (env.PROOFLOOP_BRIDGE_PORT && command[0] === "bash") env.PORT = String(internalPort);
   if (env.PROOFLOOP_BRIDGE_SOCKET && command[0] === "node" && command[1] === "-e") {
     env.PROOFLOOP_BRIDGE_PORT = String(internalPort);

@@ -16,6 +16,7 @@
     "db:standalone": "tsx scripts/standalone-db.ts",
     "verify": "tsx verify/run-all.ts",
     "verify:unit": "tsx verify/run-unit.ts",
+    "verify:torture": "tsx verify/torture/cli.ts",
     "audit:p8.1": "tsx verify/p8-1-audit.ts",
     "final-sha": "tsx verify/final-sha-check.ts",
     "phase-audit": "tsx scripts/phase-audit.ts"

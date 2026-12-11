@@ -22,11 +22,14 @@ async function main(): Promise<void> {
   try {
     const { runUnitTests } = await import("./unit/index");
     const { runFlowTests } = await import("./flows/index");
+    const { runTortureSuite } = await import("./torture/run");
     const { runBrowserTests } = await import("./browser/index");
-    const { assertFinalSha } = await import("./final-sha");
+    const { assertFinalSha, recordFinalShaVerification } = await import("./final-sha");
     await runUnitTests();
+    await runTortureSuite();
     await runFlowTests();
     await runBrowserTests();
+    recordFinalShaVerification();
     assertFinalSha();
     console.log("P8_VERIFY_OK");
   } finally {

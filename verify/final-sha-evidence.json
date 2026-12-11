@@ -1,5 +1,6 @@
 {
-  "applicationSha": "05295be87c3fff4ceb623675da6345f9b38306c1",
   "command": "pnpm verify",
-  "exit": 0
+  "exit": 0,
+  "expectedShaSource": "GITHUB_SHA when the hosted runner supplies it; otherwise the signed saved-version record written by pnpm verify",
+  "recordPath": ".scratch/final-sha-verification.json"
 }
