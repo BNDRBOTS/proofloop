@@ -322,3 +322,43 @@ PASS DATABASE: PostgreSQL 17.12
 PHASE P4: DONE WITH PROOF
 NOT DONE: P5, P6, P7, P8
 ```
+
+## P5 — Real-browser checking and sealed evidence
+
+Command: `corepack pnpm migrate`
+Exit 0. Output:
+
+```
+> proofloop@1.0.0 migrate /home/user/proofloop
+> tsx scripts/migrate.ts
+
+MIGRATION_ALREADY_APPLIED 0000_init
+MIGRATION_ALREADY_APPLIED 0001_owned_tables
+MIGRATION_APPLIED 0002_contract_start_command
+```
+
+Command: `corepack pnpm typecheck`
+Exit 0. Output:
+
+```
+> proofloop@1.0.0 typecheck /home/user/proofloop
+> tsc --noEmit
+
+```
+
+Command: `PROOFLOOP_SANDBOX=local corepack pnpm exec tsx .scratch/p5test.ts`
+Exit 0. A real Chromium opened a real app in an isolated worktree, took real pictures, recorded pages and activity, sealed the manifest, recorded a failed check, and proved that a later saved version voids the earlier passing check. Output:
+
+```
+BROWSER_EVIDENCE_OK 59746f7070d3 7 artifacts
+FAILED_CHECK_OK The page did not show the words I was looking for: A phrase that is not here.
+FINAL_SHA_VOID_OK 1bdf37b4a9df
+P5_TEST_OK
+```
+
+Command: `git log --oneline -1`
+Exit 0. Output:
+
+```
+43dc2ca Add real-browser verification and sealed evidence; live proof exit 0
+```
