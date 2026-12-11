@@ -32,6 +32,7 @@ export const projects = pgTable("projects", {
   helperName: text("helper_name"),
   helperKeySet: boolean("helper_key_set").notNull().default(false),
   contractStatus: text("contract_status").notNull().default("NONE"),
+  ownedTables: text("owned_tables").array().notNull().default([]),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

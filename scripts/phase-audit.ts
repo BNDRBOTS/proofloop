@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import pg from "pg";
 import { copy, forbiddenWords, buttonVerbs } from "../src/lib/copy";
+import { RISK_RULES } from "../src/lib/risk";
 
 const phase = process.argv[2] ?? "P8.1";
 const phaseNumber = phase === "P8.1" ? 8 : Number(phase.replace(/^P/, "").split(".")[0]);
@@ -80,6 +81,7 @@ async function main(): Promise<void> {
   } else if (phaseNumber === 1) {
     add("PHASE P1 SCOPE", existsSync("src/lib/crypto.ts") && existsSync("src/lib/copy.ts") && existsSync("src/app/page.tsx"), "plain-English shell and AES-256-GCM module present");
   } else {
+    add("P3 RISK AND GATES", RISK_RULES.length >= 6 && existsSync("src/lib/final-sha.ts") && existsSync("src/lib/merge-gate.ts") && existsSync("src/lib/evidence.ts"), `deterministic risk rules=${RISK_RULES.length}; final-saved-version, gate, and evidence modules present`);
     const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
     await client.connect();
     const version = (await client.query("SELECT version()")).rows[0].version as string;
