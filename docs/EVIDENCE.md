@@ -575,3 +575,109 @@ PASS DATABASE: PostgreSQL 17.12
 PHASE P7: DONE WITH PROOF
 NOT DONE: P8
 ```
+
+
+## P8 — Required checks, deployment, independent verification suite and full flows
+
+Command: `corepack pnpm verify`
+Exit 0. The suite ran real PostgreSQL 17.12, real local TinyLlama inference through an OpenAI-compatible service, a real local Git remote, real Chromium, the durable worker, all unit checks, every product flow, the real application in a browser, and the final-version check. Output:
+
+```
+
+> proofloop@1.0.0 verify /home/user/proofloop
+> tsx verify/run-all.ts
+
+MODEL_READY_EXISTS 9ee11adf7379
+PLAIN_ENGLISH_UNIT_OK copy 135 pages 13
+RISK_UNIT_OK rules 6
+FINAL_SHA_UNIT_OK 9f00dc2e12c1
+CONTRACT_UNIT_OK e7a3fde323a0
+EVIDENCE_UNIT_OK 5573f60bbea9
+AGENT_UNIT_OK read_file,write_file,list_files,run_command,finish
+SANDBOX_UNIT_OK 629e89a41352
+DATABASE_UNIT_OK PostgreSQL 17.12 triggers 10
+UNIT_TESTS_OK
+CONTRACT_FLOW_OK 1ace36ca1358
+PIPELINE_FLOW_OK base 629e89a41352 final 54c4f6d95f1c live 54c4f6d95f1c
+PIPELINE_EVIDENCE_OK 7 artifacts 80f207ab8fe7 7 artifacts 19c5adfca844 7 artifacts 5b0ea954e9ce
+AUTO_SHIP_FLOW_OK no person in the loop
+VERIFICATION_FLOW_OK CHANGE 7 artifacts 80f207ab8fe7 | AFTER_SHIPPING 7 artifacts 19c5adfca844 | UNDO 7 artifacts 5b0ea954e9ce
+UNDO_FLOW_OK reverted 6e7969a6dbf5 7 artifacts 5b0ea954e9ce
+HIGH_RISK_FLOW_OK decision 9a563a0c live d7b6d09c1a96
+FAILED_CHECK_FLOW_OK artifacts 5
+UNPROVABLE_FLOW_OK run a73fc036
+INDEPENDENCE_FLOW_OK commits 31 verification commits 8
+FLOW_TESTS_OK
+BROWSER_APP_OK signed in as BNDRBOTS pictures 3 proof 0b86e58ad488
+FINAL_SHA_OK 05295be87c3f 9f00dc2e12c1
+P8_VERIFY_OK
+```
+
+Command sequence: `corepack pnpm typecheck`, `corepack pnpm build`, `corepack pnpm final-sha`, `git log --oneline -1`, `git status --short`
+Exit 0 for every command. Output:
+
+```
+--- TYPECHECK ---
+
+> proofloop@1.0.0 typecheck /home/user/proofloop
+> tsc --noEmit
+
+--- BUILD ---
+
+> proofloop@1.0.0 build /home/user/proofloop
+> next build
+
+   ▲ Next.js 15.5.29
+   - Experiments (use with caution):
+     · serverActions
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 15.5s
+   Skipping linting
+   Checking validity of types ...
+   Collecting page data ...
+   Generating static pages (0/4) ...
+   Generating static pages (1/4) 
+   Generating static pages (2/4) 
+   Generating static pages (3/4) 
+ ✓ Generating static pages (4/4)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                 Size  First Load JS
+┌ ○ /                                      178 B         106 kB
+├ ○ /_not-found                            134 B         103 kB
+├ ƒ /api/auth/github                       134 B         103 kB
+├ ƒ /api/health                            134 B         103 kB
+├ ƒ /app                                   178 B         106 kB
+├ ƒ /app/changes/[id]                      178 B         106 kB
+├ ƒ /app/notices                           134 B         103 kB
+├ ƒ /app/projects/[id]                     178 B         106 kB
+├ ƒ /app/proof/[runId]                     178 B         106 kB
+└ ƒ /sign-in                               134 B         103 kB
++ First Load JS shared by all             103 kB
+  ├ chunks/433-a24d716c9bcc8ba6.js       46.6 kB
+  ├ chunks/8467c1f6-1d8424b721e2c2e6.js  54.2 kB
+  └ other shared chunks (total)           1.9 kB
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+--- FINAL SHA ---
+
+> proofloop@1.0.0 final-sha /home/user/proofloop
+> tsx verify/final-sha-check.ts
+
+FINAL_SHA_OK 05295be87c3f 9f00dc2e12c1
+--- HEAD ---
+9f00dc2 Write check purpose in its real column during flow setup; typecheck exit 0
+--- STATUS ---
+```
+
+Command: `git log --oneline -1`
+Exit 0. Output:
+
+```
+9f00dc2 Write check purpose in its real column during flow setup; typecheck exit 0
+```
