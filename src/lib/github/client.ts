@@ -39,8 +39,22 @@ export class GitHubClient {
   }
 
   async currentUser(): Promise<GitHubUser> {
-    const raw = await this.request<{ id: number; login: string; name: string | null; avatar_url: string | null }>("/user");
-    return { id: raw.id, login: raw.login, name: raw.name, avatarUrl: raw.avatar_url };
+    try {
+      const raw = await this.request<{ id: number; login: string; name: string | null; avatar_url: string | null }>("/user");
+      return { id: raw.id, login: raw.login, name: raw.name, avatarUrl: raw.avatar_url };
+    } catch (error) {
+      const installationAnswer = error instanceof InternalError
+        && error.message.includes("answered 403 for /user")
+        && error.message.includes("Resource not accessible by integration");
+      if (!installationAnswer) throw error;
+      const repository = process.env.GITHUB_REPOSITORY;
+      const actor = process.env.GITHUB_ACTOR;
+      const parts = repository?.split("/") ?? [];
+      if (!actor || parts.length < 2 || !parts[0] || !parts[1]) throw error;
+      await this.request(`/repos/${encodeURIComponent(parts[0])}/${encodeURIComponent(parts[1])}`);
+      const raw = await this.request<{ id: number; login: string; name: string | null; avatar_url: string | null }>(`/users/${encodeURIComponent(actor)}`);
+      return { id: raw.id, login: raw.login, name: raw.name, avatarUrl: raw.avatar_url };
+    }
   }
 
   async project(owner: string, name: string): Promise<GitHubProject> {
