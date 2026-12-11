@@ -1215,3 +1215,51 @@ DOCKER_ISOLATION_TORTURE_OK checks 1
 RISK_COVERAGE_TORTURE_OK checks 1
 TORTURE_OK checks 18
 ```
+
+
+## Hosted-runner GitHub key root fix
+
+Hosted gate run `48798397713` completed all torture checks, all unit checks, and all full flows, then exposed the real sign-in difference between a personal key and an Actions installation key:
+
+```
+P8_VERIFY_FAILED GitHub answered 403 for /user: {"message":"Resource not accessible by integration"}
+```
+
+Root cause: the hosted runner's installation key cannot read `/user`. The workflow has no personal verification key secret. Root fix: after a real 403 from `/user`, the real GitHub client proves the key can read `GITHUB_REPOSITORY`, resolves `GITHUB_ACTOR` through the real public user record, and returns that real person. Sign-in still saves the key encrypted at rest; no invented person and no skipped browser flow exist. The substitution is recorded in `DECISIONS.md` and the required checks now include an installation-key torture case.
+
+Command: `corepack pnpm verify:torture`
+Exit 0. Output:
+
+```
+
+> proofloop@1.0.0 verify:torture /home/user/proofloop
+> tsx verify/torture/cli.ts
+
+TORTURE_PASS agent-completion/content-only-answer-without-finish
+TORTURE_PASS agent-completion/max-steps-without-finish
+TORTURE_PASS agent-completion/finish-before-work
+TORTURE_PASS agent-completion/finish-with-blank-summary
+TORTURE_PASS agent-completion/finish-not-last-tool
+TORTURE_PASS agent-completion/failed-confirmation-command
+TORTURE_PASS agent-completion/valid-explicit-finish
+TORTURE_PASS exact-commit/local-branch-force-updated-after-verification
+TORTURE_PASS exact-commit/local-live-version-advanced-after-verification
+TORTURE_PASS exact-commit/github-merges-exact-sha-not-mutable-branch
+TORTURE_PASS exact-commit/github-refuses-advanced-live-version
+TORTURE_PASS exact-commit/github-refuses-changed-branch-head
+TORTURE_PASS exact-commit/github-restores-when-merge-tree-differs
+TORTURE_PASS exact-commit/local-refuses-unrelated-parent
+TORTURE_PASS exact-commit/github-refuses-unrelated-parent
+FINAL_SHA_RECORD_OK 48bc7160b9bb 67ff5866b598
+FINAL_SHA_OK 48bc7160b9bb 48bc7160b9bb
+TORTURE_PASS exact-commit/final-sha-rejects-any-later-saved-version
+TORTURE_PASS docker/network-isolation-and-loopback-bridge
+TORTURE_PASS github-auth/installation-key-resolves-real-actor
+TORTURE_PASS risk/coverage-boundaries-and-token-forms
+AGENT_COMPLETION_TORTURE_OK checks 7
+EXACT_COMMIT_TORTURE_OK checks 9
+DOCKER_ISOLATION_TORTURE_OK checks 1
+GITHUB_AUTH_TORTURE_OK checks 1
+RISK_COVERAGE_TORTURE_OK checks 1
+TORTURE_OK checks 19
+```
