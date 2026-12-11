@@ -18,6 +18,9 @@ export async function runSandboxUnit(): Promise<void> {
     await assert.rejects(() => sandbox.readFile("verify/contract.json"), /checks/i);
     await assert.rejects(() => sandbox.runCommand("cat verify/contract.json"), /checks/i);
     assert.ok((await sandbox.listFiles()).includes("app/page.html"));
+    const node = await sandbox.runCommand("node -e \"process.stdout.write('NODE_OK')\"");
+    assert.equal(node.exitCode, 0);
+    assert.match(node.stdout, /NODE_OK/);
   } finally {
     await sandbox.dispose();
   }
