@@ -36,16 +36,23 @@ async function startAppIfNeeded(): Promise<() => void> {
       PORT: "3000",
     },
     stdio: ["ignore", "pipe", "pipe"],
+    detached: true,
   });
   let output = "";
   child.stdout?.on("data", (chunk) => { output += chunk.toString(); });
   child.stderr?.on("data", (chunk) => { output += chunk.toString(); });
   for (let i = 0; i < 120; i += 1) {
-    if (await healthy()) return () => child.kill("SIGTERM");
+    if (await healthy()) return () => {
+      if (child.pid) {
+        try { process.kill(-child.pid, "SIGTERM"); } catch { child.kill("SIGTERM"); }
+      } else child.kill("SIGTERM");
+    };
     if (child.exitCode !== null) throw new Error(`APP_SERVER_STOPPED ${output}`);
     await sleep(500);
   }
-  child.kill("SIGTERM");
+  if (child.pid) {
+    try { process.kill(-child.pid, "SIGTERM"); } catch { child.kill("SIGTERM"); }
+  } else child.kill("SIGTERM");
   throw new Error(`APP_SERVER_TIMEOUT ${output}`);
 }
 
