@@ -1,6 +1,8 @@
 import { appendFile, mkdir, readFile, readdir, rm, writeFile as fsWriteFile, chmod } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { InternalError } from "../errors";
+
+const VIRTUAL_MEMORY_LIMIT = 8388608;
 import { copy } from "../copy";
 import type { CommandExecutor, CommandResult, Sandbox, SandboxOptions, StartedApp } from "./types";
 
@@ -133,7 +135,7 @@ export abstract class SandboxBase implements Sandbox {
 
   async runCommand(command: string, options: { timeoutMs?: number; env?: Record<string, string> } = {}): Promise<CommandResult> {
     this.assertSafeCommand(command);
-    const result = await this.executor.exec(["bash", "-lc", `ulimit -v 1048576; ulimit -t 60; ${command}`], {
+    const result = await this.executor.exec(["bash", "-lc", `ulimit -v ${VIRTUAL_MEMORY_LIMIT}; ulimit -t 60; ${command}`], {
       cwd: this.workspacePath,
       env: this.scrubbedEnv(options.env),
       timeoutMs: options.timeoutMs ?? 60000,
@@ -144,7 +146,7 @@ export abstract class SandboxBase implements Sandbox {
 
   async startApp(command: string, port: number): Promise<StartedApp> {
     this.assertSafeCommand(command);
-    const spawned = this.executor.spawn(["bash", "-lc", `ulimit -v 1048576; ${command}`], {
+    const spawned = this.executor.spawn(["bash", "-lc", `ulimit -v ${VIRTUAL_MEMORY_LIMIT}; ${command}`], {
       cwd: this.workspacePath,
       env: this.scrubbedEnv({ PORT: String(port), NODE_ENV: "production", PROOFLOOP_BRIDGE_PORT: String(port) }),
     });
