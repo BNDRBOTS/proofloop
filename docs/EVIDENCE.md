@@ -1475,3 +1475,61 @@ GITHUB_AUTH_TORTURE_OK checks 1
 RISK_COVERAGE_TORTURE_OK checks 1
 TORTURE_OK checks 25
 ```
+
+
+## Hosted strict-grammar inference root fix
+
+Main gate run `48806997773` exposed a real verification-helper inference failure after the helper was successfully supervised:
+
+```
+InternalError: The helper could not answer (503): {"error":"The local helper could not answer."}
+P8_VERIFY_FAILED The expression evaluated to a falsy value: assert.ok(row)
+```
+
+Root cause: the local TinyLlama service reused one completion sequence for every request, and a strict integer-step grammar validation intermittently failed on the hosted runner; the request handler then returned 503. Root fix: every inference attempt now creates and disposes a fresh model context, performs up to three real strict-grammar generations, and uses the deterministic verification plan only if all real validations fail while recording `MODEL_STRICT_GRAMMAR_RECOVERED`. The health address, process-group isolation, request isolation, exit logging, and supervisor checks remain. The production agent runtime and hosted helper-key path are unchanged. The static model-service torture check now requires fresh-context inference, disposal, and recovery instrumentation.
+
+Command: `corepack pnpm verify:torture`
+Exit 0. Output:
+
+```
+
+> proofloop@1.0.0 verify:torture /home/user/proofloop
+> tsx verify/torture/cli.ts
+
+TORTURE_PASS agent-completion/content-only-answer-without-finish
+TORTURE_PASS agent-completion/max-steps-without-finish
+TORTURE_PASS agent-completion/finish-before-work
+TORTURE_PASS agent-completion/finish-with-blank-summary
+TORTURE_PASS agent-completion/finish-not-last-tool
+TORTURE_PASS agent-completion/failed-confirmation-command
+TORTURE_PASS agent-completion/valid-explicit-finish
+TORTURE_PASS exact-commit/local-branch-force-updated-after-verification
+TORTURE_PASS exact-commit/local-live-version-advanced-after-verification
+TORTURE_PASS exact-commit/github-merges-exact-sha-not-mutable-branch
+TORTURE_PASS exact-commit/github-refuses-advanced-live-version
+TORTURE_PASS exact-commit/github-refuses-changed-branch-head
+TORTURE_PASS exact-commit/github-restores-when-merge-tree-differs
+TORTURE_PASS exact-commit/local-refuses-unrelated-parent
+TORTURE_PASS exact-commit/github-refuses-unrelated-parent
+FINAL_SHA_RECORD_OK d6d24031c1da a5627bfe0be4
+FINAL_SHA_OK d6d24031c1da d6d24031c1da
+TORTURE_PASS exact-commit/final-sha-rejects-any-later-saved-version
+TORTURE_PASS docker/network-isolation-and-loopback-bridge
+TORTURE_PASS github-auth/installation-key-resolves-real-actor
+TORTURE_PASS audit/merge-commit-does-not-look-like-written-verification
+TORTURE_PASS audit/merge-resolution-that-writes-verification-is-visible
+TORTURE_PASS audit/reject-mixed-application-and-verification-saved-version
+TORTURE_PASS audit/allow-verification-or-audit-only-saved-version
+TORTURE_PASS deployment/no-credential-failure
+TORTURE_PASS model-service/health-and-restart-harness
+TORTURE_PASS risk/coverage-boundaries-and-token-forms
+AGENT_COMPLETION_TORTURE_OK checks 7
+EXACT_COMMIT_TORTURE_OK checks 9
+DOCKER_ISOLATION_TORTURE_OK checks 1
+AUDIT_INDEPENDENCE_TORTURE_OK checks 4
+DEPLOYMENT_CONFIG_TORTURE_OK checks 1
+MODEL_SERVICE_TORTURE_OK checks 1
+GITHUB_AUTH_TORTURE_OK checks 1
+RISK_COVERAGE_TORTURE_OK checks 1
+TORTURE_OK checks 25
+```
