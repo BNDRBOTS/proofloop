@@ -32,6 +32,7 @@ async function startAppIfNeeded(): Promise<() => void> {
       GITHUB_API_BASE_URL: process.env.GITHUB_API_BASE_URL ?? "https://api.github.com",
       GITHUB_GIT_BASE_URL: process.env.GITHUB_GIT_BASE_URL ?? "https://github.com",
       PROOFLOOP_SANDBOX: "local",
+      NODE_ENV: "production",
       PORT: "3000",
     },
     stdio: ["ignore", "pipe", "pipe"],
