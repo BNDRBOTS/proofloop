@@ -1102,3 +1102,68 @@ ALL THINGS PASS
 --- HEAD ---
 9ef5baa Paste four-gate root-fix proof; all 18 torture checks exit 0
 ```
+
+
+## Hosted-runner Node workspace root fix
+
+Hosted gate run `48794483062` exposed a real environment-dependent failure after the quoted master key reached the full suite:
+
+```
+TORTURE_FAIL agent-completion/valid-explicit-finish: The helper did not confirm the change with a clean command.
+TORTURE_FAIL docker/network-isolation-and-loopback-bridge: I could not open the app in the private workspace.
+TORTURE_FAILED 2
+P8_VERIFY_FAILED TORTURE_FAILED 2
+```
+
+Root cause: `SandboxBase` set a 1 GiB virtual-address limit for every workspace command. Node 22 on the hosted runner reserves more virtual address space than that, so real Node confirmation commands and the real Node app server could not start. The physical container memory limit remains 1 GiB; the virtual-address limit was raised to 8 GiB and the existing sandbox unit check was extended with a real Node command. No verification was weakened.
+
+Command sequence after the root fix: `corepack pnpm verify:unit`, `corepack pnpm verify:torture`, `git diff --check 024191ff38c864e6828bc7d954ec868e839a1eec..HEAD`
+Exit 0 for every command. Output:
+
+```
+--- UNIT ---
+
+> proofloop@1.0.0 verify:unit /home/user/proofloop
+> tsx verify/run-unit.ts
+
+PLAIN_ENGLISH_UNIT_OK copy 135 pages 13
+RISK_UNIT_OK rules 6
+FINAL_SHA_UNIT_OK 4c70cab21330
+CONTRACT_UNIT_OK e7a3fde323a0
+EVIDENCE_UNIT_OK 5573f60bbea9
+AGENT_UNIT_OK read_file,write_file,list_files,run_command,finish
+SANDBOX_UNIT_OK e7494148b2cb
+DATABASE_UNIT_OK PostgreSQL 17.12 triggers 10
+UNIT_TESTS_OK
+--- TORTURE ---
+
+> proofloop@1.0.0 verify:torture /home/user/proofloop
+> tsx verify/torture/cli.ts
+
+TORTURE_PASS agent-completion/content-only-answer-without-finish
+TORTURE_PASS agent-completion/max-steps-without-finish
+TORTURE_PASS agent-completion/finish-before-work
+TORTURE_PASS agent-completion/finish-with-blank-summary
+TORTURE_PASS agent-completion/finish-not-last-tool
+TORTURE_PASS agent-completion/failed-confirmation-command
+TORTURE_PASS agent-completion/valid-explicit-finish
+TORTURE_PASS exact-commit/local-branch-force-updated-after-verification
+TORTURE_PASS exact-commit/local-live-version-advanced-after-verification
+TORTURE_PASS exact-commit/github-merges-exact-sha-not-mutable-branch
+TORTURE_PASS exact-commit/github-refuses-advanced-live-version
+TORTURE_PASS exact-commit/github-refuses-changed-branch-head
+TORTURE_PASS exact-commit/github-restores-when-merge-tree-differs
+TORTURE_PASS exact-commit/local-refuses-unrelated-parent
+TORTURE_PASS exact-commit/github-refuses-unrelated-parent
+FINAL_SHA_RECORD_OK 9b6f8e62d927 bc2083771887
+FINAL_SHA_OK 9b6f8e62d927 9b6f8e62d927
+TORTURE_PASS exact-commit/final-sha-rejects-any-later-saved-version
+TORTURE_PASS docker/network-isolation-and-loopback-bridge
+TORTURE_PASS risk/coverage-boundaries-and-token-forms
+AGENT_COMPLETION_TORTURE_OK checks 7
+EXACT_COMMIT_TORTURE_OK checks 9
+DOCKER_ISOLATION_TORTURE_OK checks 1
+RISK_COVERAGE_TORTURE_OK checks 1
+TORTURE_OK checks 18
+--- DIFF CHECK ---
+```
