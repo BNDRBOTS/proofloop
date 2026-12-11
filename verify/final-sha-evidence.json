@@ -1,0 +1,6 @@
+{
+  "command": "pnpm verify",
+  "exit": 0,
+  "expectedShaSource": "GITHUB_SHA when the hosted runner supplies it; otherwise the signed saved-version record written by pnpm verify",
+  "recordPath": ".scratch/final-sha-verification.json"
+}
