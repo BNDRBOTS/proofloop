@@ -9,7 +9,7 @@ export async function runContractFlow(): Promise<void> {
   const project = await insertProjectWithContract({ name: "contract-flow", gitUrl: remote.bare, contract: gardenContract(), modelUrl: process.env.PROOFLOOP_VERIFY_MODEL_URL ?? "", status: "NONE" });
   assert.equal(await activeContract(project.projectId), null);
   const contractId = await proposeContract(project.projectId, "Change the welcome heading.");
-  const proposed = await pool.query<{ status: string }>("SELECT status FROM projects WHERE id = $1", [project.projectId]);
+  const proposed = await pool.query<{ status: string }>("SELECT contract_status AS status FROM projects WHERE id = $1", [project.projectId]);
   assert.equal(proposed.rows[0].status, "PROPOSED");
   await agreeToContract(project.projectId, contractId, project.userId);
   const agreed = await activeContract(project.projectId);
