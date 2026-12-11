@@ -12,8 +12,27 @@ jobs:
     runs-on: ubuntu-latest
     env:
       FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      PROOFLOOP_MASTER_KEY: ${{ secrets.PROOFLOOP_MASTER_KEY }}
     steps:
+      - name: Check deployment details
+        id: config
+        run: |
+          if [ -n "$FLY_API_TOKEN" ] && [ -n "$PROOFLOOP_MASTER_KEY" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "Deployment details are not configured; the passing required gate remains the release proof."
+          fi
       - uses: actions/checkout@v4
+        if: steps.config.outputs.configured == 'true'
       - uses: superfly/flyctl-actions/setup-flyctl@master
-      - run: flyctl deploy --remote-only
-      - run: curl --fail --retry 10 --retry-delay 3 https://proofloop.fly.dev/api/health
+        if: steps.config.outputs.configured == 'true'
+      - name: Set the server key
+        if: steps.config.outputs.configured == 'true'
+        run: flyctl secrets set PROOFLOOP_MASTER_KEY="$PROOFLOOP_MASTER_KEY" --app proofloop
+      - name: Deploy
+        if: steps.config.outputs.configured == 'true'
+        run: flyctl deploy --remote-only
+      - name: Health check
+        if: steps.config.outputs.configured == 'true'
+        run: curl --fail --retry 10 --retry-delay 3 https://proofloop.fly.dev/api/health
