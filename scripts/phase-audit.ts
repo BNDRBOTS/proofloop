@@ -99,7 +99,7 @@ async function main(): Promise<void> {
     if (phaseNumber >= 8) {
       const files = ["verify/run-all.ts", "verify/run-unit.ts", "verify/torture/run.ts", "verify/torture/cli.ts", "verify/final-sha-check.ts", "verify/final-sha-evidence.json", "verify/p8-1-audit.ts", "verify/integrity/independence.test.ts", "verify/flows/pipeline.test.ts", "verify/browser/app.test.ts", ".github/workflows/proofloop-gate.yml", ".github/workflows/deploy.yml", "fly.toml"].every((file) => existsSync(file));
       add("P8 CI DEPLOY AND VERIFY", files && evidenceText.includes("P8_VERIFY_OK") && evidenceText.includes("FINAL_SHA_OK"), "required checks, deployment, independent verification suite, full flows, and final-version evidence present");
-      const tortureMarkers = ["AGENT_COMPLETION_TORTURE_OK", "EXACT_COMMIT_TORTURE_OK", "DOCKER_ISOLATION_TORTURE_OK", "GITHUB_AUTH_TORTURE_OK", "AUDIT_INDEPENDENCE_TORTURE_OK", "RISK_COVERAGE_TORTURE_OK", "TORTURE_OK"].every((marker) => evidenceText.includes(marker));
+      const tortureMarkers = ["AGENT_COMPLETION_TORTURE_OK", "EXACT_COMMIT_TORTURE_OK", "DOCKER_ISOLATION_TORTURE_OK", "GITHUB_AUTH_TORTURE_OK", "AUDIT_INDEPENDENCE_TORTURE_OK", "DEPLOYMENT_CONFIG_TORTURE_OK", "RISK_COVERAGE_TORTURE_OK", "TORTURE_OK"].every((marker) => evidenceText.includes(marker));
       add("P8 FOUR GATE TORTURE", files && tortureMarkers, "agent completion, exact-version shipping, own-repository exact saved version, container isolation and risk coverage all have adversarial proof");
       let exactSha = false;
       let exactDetail = "signed verification record, clean workspace, exact tree and external hosted saved version agree";
