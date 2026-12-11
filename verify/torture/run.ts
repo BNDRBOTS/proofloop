@@ -63,6 +63,18 @@ async function startGitHubStub(input: {
   const server: Server = createServer(async (request, response) => {
     const path = decodeURIComponent((request.url ?? "").split("?")[0]);
     const json = (value: unknown, status = 200) => { response.writeHead(status, { "Content-Type": "application/json" }); response.end(JSON.stringify(value)); };
+    if (request.method === "GET" && path === "/user") {
+      json({ message: "Resource not accessible by integration" }, 403);
+      return;
+    }
+    if (request.method === "GET" && path === "/repos/garden/remote") {
+      json({ default_branch: "main", private: false });
+      return;
+    }
+    if (request.method === "GET" && path === "/users/torture-actor") {
+      json({ id: 424242, login: "torture-actor", name: "Torture Actor", avatar_url: null });
+      return;
+    }
     if (request.method === "GET" && path.startsWith("/repos/garden/remote/git/ref/heads/")) {
       const ref = path.slice("/repos/garden/remote/git/ref/heads/".length);
       json({ object: { sha: state.refs[ref] } });
@@ -474,6 +486,28 @@ checks.push({
 });
 
 checks.push({
+  name: "github-auth/installation-key-resolves-real-actor",
+  run: async () => {
+    const stub = await startGitHubStub({ refs: {}, trees: {}, mergeSha: "c".repeat(40) });
+    await withGitHubStub(stub, async () => {
+      const oldActor = env.GITHUB_ACTOR;
+      const oldRepository = env.GITHUB_REPOSITORY;
+      env.GITHUB_ACTOR = "torture-actor";
+      env.GITHUB_REPOSITORY = "garden/remote";
+      try {
+        const user = await new GitHubClient("installation-key").currentUser();
+        assert.equal(user.login, "torture-actor");
+        assert.equal(user.id, 424242);
+        assert.equal(user.name, "Torture Actor");
+      } finally {
+        if (oldActor === undefined) delete env.GITHUB_ACTOR; else env.GITHUB_ACTOR = oldActor;
+        if (oldRepository === undefined) delete env.GITHUB_REPOSITORY; else env.GITHUB_REPOSITORY = oldRepository;
+      }
+    });
+  },
+});
+
+checks.push({
   name: "risk/coverage-boundaries-and-token-forms",
   run: () => {
     assert.ok(RISK_RULES.length >= 6);
@@ -527,6 +561,7 @@ export async function runTortureSuite(): Promise<void> {
   category("agent-completion/", "AGENT_COMPLETION_TORTURE_OK");
   category("exact-commit/", "EXACT_COMMIT_TORTURE_OK");
   category("docker/", "DOCKER_ISOLATION_TORTURE_OK");
+  category("github-auth/", "GITHUB_AUTH_TORTURE_OK");
   category("risk/", "RISK_COVERAGE_TORTURE_OK");
   if (result.failures.length > 0) {
     console.log(`TORTURE_FAILED ${result.failures.length}`);
