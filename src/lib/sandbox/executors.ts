@@ -1,7 +1,9 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { rmSync, symlinkSync, unlinkSync } from "node:fs";
 import { createServer, connect, type Server, type Socket } from "node:net";
-import { resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import type { CommandExecutor, CommandResult, ExecOptions, SpawnedProcess, SpawnOptions } from "./types";
 
 function childEnv(env: Record<string, string>): NodeJS.ProcessEnv {
@@ -95,10 +97,21 @@ process.on("SIGTERM", () => { server.close(); fs.rmSync(socket, { force: true })
 `;
 
 export class DockerExecutor implements CommandExecutor {
+  private readonly socketLinkPath: string;
+
   private constructor(
     private readonly containerName: string,
     private readonly workspacePath: string,
-  ) {}
+  ) {
+    const shortName = createHash("sha256").update(workspacePath).digest("hex").slice(0, 12);
+    this.socketLinkPath = join(tmpdir(), `pl-${shortName}`);
+  }
+
+  private ensureSocketLink(): string {
+    try { unlinkSync(this.socketLinkPath); } catch { /* no earlier link exists */ }
+    symlinkSync(resolve(this.workspacePath, ".proofloop"), this.socketLinkPath, "dir");
+    return this.socketLinkPath;
+  }
 
   static create(containerName: string, workspacePath: string, image: string): DockerExecutor {
     const result = spawnSync("docker", [
@@ -124,7 +137,7 @@ export class DockerExecutor implements CommandExecutor {
   }
 
   private startBridge(port: number): { bridge: SpawnedProcess; proxy: Server; sockets: Set<Socket>; socketPath: string } {
-    const socketPath = resolve(this.workspacePath, ".proofloop", `app-${port}.sock`);
+    const socketPath = join(this.ensureSocketLink(), `app-${port}.sock`);
     rmSync(socketPath, { force: true });
     const bridgeEnv = {
       ...hostEnv(),
@@ -190,6 +203,7 @@ export class DockerExecutor implements CommandExecutor {
   }
 
   async dispose(): Promise<void> {
+    try { unlinkSync(this.socketLinkPath); } catch { /* no socket link exists */ }
     const result = spawnSync("docker", ["rm", "-f", this.containerName], { encoding: "utf8", env: hostEnv() as NodeJS.ProcessEnv });
     if (result.error || result.status !== 0) throw new Error(`Docker sandbox could not be removed: ${result.stderr || result.error?.message || "unknown reason"}`);
   }
