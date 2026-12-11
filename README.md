@@ -59,5 +59,3 @@ P6. Never gate a ROUTINE, passing change on human approval. If verification pass
 ## PROCESS
 
 Work in small, self-contained changes: one concern per change. Before coding a feature, read its feature map; create it if missing. After coding, run its verification flow, read the evidence, fix, re-run, until exit 0. Commit messages: imperative, one line, feature + proof. Every phase ends with the P8.1 audit output pasted.
-
-Acknowledge by replying only: "CONSTITUTION LOADED". Then wait for the phase prompt.
