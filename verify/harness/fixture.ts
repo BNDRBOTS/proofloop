@@ -100,7 +100,7 @@ export async function sealRunFromSource(input: {
   await pool.query(
     `INSERT INTO verification_runs (id, change_id, sha, purpose, contract_id, contract_hash, status)
      VALUES ($1, $2, $3, $4, $5, $6, 'PENDING')`,
-    [runId, input.changeId, input.sha, input.project.contractId, input.project.contractHash, input.purpose ?? "CHANGE"],
+    [runId, input.changeId, input.sha, input.purpose ?? "CHANGE", input.project.contractId, input.project.contractHash],
   );
   const artifacts = source.artifacts
     .filter((artifact) => artifact.kind !== "MANIFEST")
