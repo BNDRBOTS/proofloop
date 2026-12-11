@@ -1,4 +1,4 @@
-import { customType, pgTable, text, timestamp, jsonb, integer, boolean, bigint, primaryKey, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { customType, pgTable, text, timestamp, jsonb, integer, boolean, bigint, primaryKey, index } from "drizzle-orm/pg-core";
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
   dataType() {
@@ -12,6 +12,7 @@ export const users = pgTable("users", {
   githubLogin: text("github_login").notNull(),
   displayName: text("display_name").notNull(),
   avatarUrl: text("avatar_url"),
+  githubKeyEncrypted: text("github_key_encrypted"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -30,6 +31,8 @@ export const projects = pgTable("projects", {
   defaultBranch: text("default_branch").notNull().default("main"),
   baseUrl: text("base_url"),
   helperName: text("helper_name"),
+  helperBaseUrl: text("helper_base_url"),
+  gitUrl: text("git_url"),
   helperKeySet: boolean("helper_key_set").notNull().default(false),
   contractStatus: text("contract_status").notNull().default("NONE"),
   ownedTables: text("owned_tables").array().notNull().default([]),
@@ -58,7 +61,7 @@ export const verificationContracts = pgTable("verification_contracts", {
   proposedAt: timestamp("proposed_at", { withTimezone: true }).notNull().defaultNow(),
   agreedAt: timestamp("agreed_at", { withTimezone: true }),
   agreedBy: text("agreed_by").references(() => users.id),
-}, (table) => [uniqueIndex("one_active_contract_per_project").on(table.projectId)]);
+}, (table) => [index("verification_contracts_project_id_idx").on(table.projectId, table.version)]);
 
 export const changes = pgTable("changes", {
   id: text("id").primaryKey(),
@@ -142,6 +145,7 @@ export const shipments = pgTable("shipments", {
   sha: text("sha").notNull(),
   verificationRunId: text("verification_run_id").notNull().references(() => verificationRuns.id),
   decisionId: text("decision_id").references(() => decisions.id),
+  mergeSha: text("merge_sha"),
   shippedAt: timestamp("shipped_at", { withTimezone: true }).notNull().defaultNow(),
   postShipRunId: text("post_ship_run_id").references(() => verificationRuns.id),
   undoneAt: timestamp("undone_at", { withTimezone: true }),
@@ -154,6 +158,12 @@ export const undos = pgTable("undos", {
   verificationRunId: text("verification_run_id").notNull().references(() => verificationRuns.id),
   undoneAt: timestamp("undone_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const verifiedVersions = pgTable("verified_versions", {
+  changeId: text("change_id").notNull().references(() => changes.id, { onDelete: "cascade" }),
+  sha: text("sha").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [primaryKey({ columns: [table.changeId, table.sha] })]);
 
 export const jobs = pgTable("jobs", {
   id: text("id").primaryKey(),
@@ -183,5 +193,5 @@ export const notifications = pgTable("notifications", {
 
 export const schema = {
   users, sessions, projects, encryptedSecrets, verificationContracts, changes, codeVersions,
-  verificationRuns, evidenceArtifacts, decisions, shipments, undos, jobs, notifications,
+  verificationRuns, evidenceArtifacts, decisions, shipments, undos, verifiedVersions, jobs, notifications,
 };

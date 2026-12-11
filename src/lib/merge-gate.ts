@@ -35,19 +35,19 @@ export async function explainGate(changeId: string, runId: string): Promise<Gate
 }
 
 /** Record a routine shipment. The database refuses it without a passing check of the exact final version. */
-export async function recordRoutineShipment(changeId: string, runId: string): Promise<string> {
+export async function recordRoutineShipment(changeId: string, runId: string, mergeSha: string): Promise<string> {
   const gate = await explainGate(changeId, runId);
   if (!gate.allowed || gate.riskLevel !== "ROUTINE") throw new InternalError(gate.reason);
   const changeRows = await db.select().from(changes).where(eq(changes.id, changeId)).limit(1);
   const change = changeRows[0];
   if (!change?.finalSha) throw new InternalError("The final saved version is missing.");
   const id = newId("shp");
-  await db.insert(shipments).values({ id, changeId, sha: change.finalSha, verificationRunId: runId, decisionId: null });
+  await db.insert(shipments).values({ id, changeId, sha: change.finalSha, verificationRunId: runId, decisionId: null, mergeSha });
   return id;
 }
 
 /** Record a delicate shipment only after the owner's one-click decision for this exact version. */
-export async function recordHighRiskShipment(changeId: string, runId: string, decisionId: string): Promise<string> {
+export async function recordHighRiskShipment(changeId: string, runId: string, decisionId: string, mergeSha: string): Promise<string> {
   const changeRows = await db.select().from(changes).where(eq(changes.id, changeId)).limit(1);
   const change = changeRows[0];
   if (!change?.finalSha) throw new InternalError("The final saved version is missing.");
@@ -58,6 +58,6 @@ export async function recordHighRiskShipment(changeId: string, runId: string, de
     throw new InternalError("The one-click decision does not match this exact version.");
   }
   const id = newId("shp");
-  await db.insert(shipments).values({ id, changeId, sha: change.finalSha, verificationRunId: runId, decisionId });
+  await db.insert(shipments).values({ id, changeId, sha: change.finalSha, verificationRunId: runId, decisionId, mergeSha });
   return id;
 }

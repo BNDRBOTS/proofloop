@@ -21,6 +21,8 @@ export const copy = {
   },
   buttons: {
     continueWithGithub: "Continue with GitHub",
+    signIn: "Sign in",
+    saveKey: "Save this key",
     connectProject: "Connect your project",
     makeChange: "Make the change",
     useChecks: "Use these checks",
@@ -53,10 +55,17 @@ export const copy = {
     picturesFromTheCheck: "Pictures from the check",
     pagesWeOpened: "Pages we opened",
     noPicturesYet: "No pictures yet. I will take some during the next check.",
+    githubKey: "GitHub key",
+    keyHelp: "Make a GitHub key that can read and write this project. It is encrypted before it is saved.",
+    projectOwner: "Who owns this project on GitHub?",
+    projectName: "What is this project called on GitHub?",
     helperKey: "Helper key",
     modelName: "Helper name",
     saveHelper: "Save these details",
     helperSaved: "Your helper details are saved. Nothing else changed.",
+    helperAddress: "Helper address",
+    checksReady: "These checks are ready to use.",
+    decision: "What would you like me to do?",
     signedInAs: "Signed in as",
     noProjects: "You have not connected a project yet.",
     noChanges: "You have not asked for a change yet.",
@@ -128,6 +137,8 @@ export const copy = {
     stoppedBody: "Nothing was shipped and nothing was lost.",
     couldNotFinishTitle: "I could not finish this change",
     couldNotFinishBody: "Nothing was shipped. Look at what happened and try again.",
+    undoCheckFailedTitle: "I could not check the undone project",
+    undoCheckFailedBody: "Your project is back the way it was, but the checks did not pass. Nothing else was changed. Please try again or ask for help.",
   },
   errors: {
     generic:
@@ -142,7 +153,7 @@ export const copy = {
   },
   signIn: {
     title: "Welcome back",
-    body: "Use your GitHub account to open ProofLoop.",
+    body: "Use your GitHub key to open ProofLoop. The key is encrypted before it is saved.",
     again: "Continue with GitHub",
   },
   proof: {
@@ -204,4 +215,38 @@ export function fill(template: string, values: Record<string, string>): string {
 export function statusText(status: string): string {
   const table = copy.status as Record<string, string>;
   return table[status] ?? copy.status.preparing;
+}
+
+const plainReplacements: Record<string, string> = {
+  repo: "project",
+  branch: "place I work",
+  commit: "saved version",
+  PR: "request",
+  CI: "automatic checks",
+  Docker: "private workspace",
+  Playwright: "browser",
+  regression: "problem",
+  endpoint: "address",
+  "deploy log": "delivery notes",
+  "stack trace": "detailed notes",
+  "merge conflict": "overlapping changes",
+  token: "key",
+  cache: "saved copy",
+  sync: "update",
+  render: "show",
+  query: "question",
+};
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** A person's own words are shown safely, without developer words. */
+export function plainUserText(text: string): string {
+  let out = text;
+  for (const word of forbiddenWords) {
+    const pattern = new RegExp(`\\b${escapeRegExp(word)}\\b`, "gi");
+    out = out.replace(pattern, plainReplacements[word.toLowerCase()] ?? "the project");
+  }
+  return out.replace(/\s+/g, " ").trim();
 }

@@ -16,7 +16,7 @@ export class GitHubClient {
     this.gitBase = (process.env.GITHUB_GIT_BASE_URL ?? "https://github.com").replace(/\/$/, "");
   }
 
-  private async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
     const url = new URL(this.apiBase + path);
     for (const [key, value] of Object.entries(options.query ?? {})) url.searchParams.set(key, value);
     const response = await fetch(url, {
@@ -101,6 +101,17 @@ export class GitHubClient {
     return ["-c", `http.extraheader=AUTHORIZATION: basic ${encoded}`];
   }
 
+  async putFile(owner: string, name: string, path: string, content: string, branch: string, message: string): Promise<string> {
+    const result = await this.request<{ commit: { sha: string } }>(
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/contents/${path.split("/").map(encodeURIComponent).join("/")}`,
+      {
+        method: "PUT",
+        body: { message, content: Buffer.from(content, "utf8").toString("base64"), branch },
+      },
+    );
+    return result.commit.sha;
+  }
+
   async createCommit(
     owner: string,
     name: string,
@@ -149,9 +160,9 @@ export class GitHubClient {
       method: "POST",
       body: { message: "Undo this change", tree: parent.tree.sha, parents: [mergeSha] },
     });
-    await this.request(`${repo}/git/refs`, {
-      method: "POST",
-      body: { ref: `refs/heads/${branch}`, sha: commit.sha },
+    await this.request(`${repo}/git/refs/heads/${encodeURIComponent(branch)}`, {
+      method: "PATCH",
+      body: { sha: commit.sha, force: true },
     });
     return commit.sha;
   }

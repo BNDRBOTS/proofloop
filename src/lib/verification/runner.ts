@@ -2,7 +2,7 @@ import type { Browser, Page } from "playwright-core";
 import { pool } from "../db/client";
 import { newId } from "../crypto";
 import { contractHash, type ContractStep, type VerificationContract } from "../contract";
-import { assertEvidenceMatchesFinalSha } from "../final-sha";
+import { assertEvidenceMatchesFinalSha, FinalShaError } from "../final-sha";
 import { sealPassedRun, recordFailedRun, type EvidenceInput } from "../evidence";
 import type { Sandbox, StartedApp } from "../sandbox/types";
 import { launchRealBrowser } from "./browser";
@@ -26,6 +26,7 @@ export type VerificationOutput = {
   exitCode: number;
   manifestHash?: string;
   failureReason?: string;
+  unprovable?: boolean;
 };
 
 type ConsoleNote = { type: string; text: string };
@@ -82,6 +83,7 @@ export async function runVerification(input: VerificationInput): Promise<Verific
   let browser: Browser | null = null;
   let exitCode = 1;
   let failureReason = "I could not finish the checks.";
+  let unprovable = false;
 
   try {
     assertEvidenceMatchesFinalSha(input.sha, input.sandbox.workspacePath);
@@ -134,6 +136,7 @@ export async function runVerification(input: VerificationInput): Promise<Verific
     return { runId, passed: true, exitCode: 0, manifestHash: sealed.manifestHash };
   } catch (error) {
     failureReason = plainFailure(error);
+    unprovable = error instanceof FinalShaError || /No pictures|No pages|final saved version|could not finish the checks/i.test(error instanceof Error ? error.message : String(error));
     const commandOutput = commandLines.join("\n\n") || `Check finished with ${exitCode}`;
     const artifacts: EvidenceInput[] = [
       ...screenshots,
@@ -145,7 +148,7 @@ export async function runVerification(input: VerificationInput): Promise<Verific
       runId, exitCode: 1, commandOutput, consoleNotes: notes, pagesOpened, networkActivity: network,
       failureReason, artifacts,
     });
-    return { runId, passed: false, exitCode: 1, failureReason };
+    return { runId, passed: false, exitCode: 1, failureReason, unprovable };
   } finally {
     if (browser) await browser.close();
     if (app) await app.stop();

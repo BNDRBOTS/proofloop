@@ -1,0 +1,98 @@
+import { execFile } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { InternalError } from "../errors";
+import type { GitHubClient } from "../github/client";
+
+const exec = promisify(execFile);
+
+async function git(args: string[], cwd?: string): Promise<string> {
+  const result = await exec("git", args, { cwd, timeout: 120000, maxBuffer: 4 * 1024 * 1024 });
+  return result.stdout.trim();
+}
+
+/** Read the exact live saved version from a local Git remote. */
+export async function readLocalHead(gitUrl: string, defaultBranch: string): Promise<string> {
+  const output = await git(["ls-remote", gitUrl, `refs/heads/${defaultBranch}`]);
+  const sha = output.split(/\s+/)[0];
+  if (!/^[0-9a-f]{40}$/.test(sha)) throw new InternalError("The live saved version could not be read.");
+  return sha;
+}
+
+export type RemoteProject = {
+  gitUrl: string;
+  owner: string;
+  name: string;
+  defaultBranch: string;
+  githubKey: string;
+};
+
+/** Save an already checked version as the live version and return its exact saved name. */
+export async function publishCheckedChange(
+  project: RemoteProject,
+  client: GitHubClient,
+  branch: string,
+): Promise<string> {
+  if (project.gitUrl === client.gitUrl(project.owner, project.name)) {
+    const sha = await client.merge(project.owner, project.name, branch, project.defaultBranch);
+    if (!sha) throw new InternalError("The live saved version was not returned.");
+    return sha;
+  }
+  const work = await mkdtemp(join(tmpdir(), "proofloop-ship-"));
+  try {
+    await git(["clone", "--no-checkout", project.gitUrl, work]);
+    await git(["fetch", "origin", `refs/heads/${branch}:refs/remotes/origin/${branch}`], work);
+    const sha = await git(["rev-parse", `refs/remotes/origin/${branch}`], work);
+    await git(["push", "origin", `${sha}:refs/heads/${project.defaultBranch}`], work);
+    return sha;
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+}
+
+/** Restore the live project to an earlier exact saved version when recording a shipment fails. */
+export async function restoreLiveVersion(project: RemoteProject, client: GitHubClient, sha: string): Promise<void> {
+  if (project.gitUrl === client.gitUrl(project.owner, project.name)) {
+    await client.request(`/repos/${encodeURIComponent(project.owner)}/${encodeURIComponent(project.name)}/git/refs/heads/${encodeURIComponent(project.defaultBranch)}`, {
+      method: "PATCH",
+      body: { sha, force: true },
+    });
+    return;
+  }
+  const work = await mkdtemp(join(tmpdir(), "proofloop-restore-"));
+  try {
+    await git(["clone", "--no-checkout", project.gitUrl, work]);
+    await git(["push", "--force", "origin", `${sha}:refs/heads/${project.defaultBranch}`], work);
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+}
+
+/** Put the live project back to the saved version before the shipped one, and return the new exact saved name. */
+export async function revertShippedChange(
+  project: RemoteProject,
+  client: GitHubClient,
+  mergeSha: string,
+): Promise<string> {
+  if (project.gitUrl === client.gitUrl(project.owner, project.name)) {
+    return client.createRevertCommit(project.owner, project.name, mergeSha, project.defaultBranch);
+  }
+  const work = await mkdtemp(join(tmpdir(), "proofloop-undo-"));
+  try {
+    await git(["clone", "--no-checkout", project.gitUrl, work]);
+    await git(["fetch", "origin", `${mergeSha}`], work);
+    const parents = (await git(["rev-list", "--parents", "-n", "1", mergeSha], work)).split(/\s+/);
+    await git(["checkout", "-b", "proofloop-undo", mergeSha], work);
+    await git(["config", "user.name", "ProofLoop Helper"], work);
+    await git(["config", "user.email", "helper@proofloop.local"], work);
+    if (parents.length > 2) await git(["revert", "--no-edit", "-m", "1", mergeSha], work);
+    else await git(["revert", "--no-edit", mergeSha], work);
+    const sha = await git(["rev-parse", "HEAD"], work);
+    await git(["push", "origin", `HEAD:refs/heads/${project.defaultBranch}`], work);
+    return sha;
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
+}

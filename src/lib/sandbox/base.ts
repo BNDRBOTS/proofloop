@@ -178,7 +178,7 @@ export abstract class SandboxBase implements Sandbox {
   }
 
   async push(branch: string): Promise<void> {
-    const result = await this.git(["push", "origin", `HEAD:refs/heads/${branch}`], 180000);
+    const result = await this.git(["push", "origin", `+HEAD:refs/heads/${branch}`], 180000);
     if (result.exitCode !== 0) throw new InternalError("I could not save the changed version to GitHub.");
   }
 
