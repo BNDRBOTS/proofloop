@@ -12,7 +12,7 @@ import { GitHubClient } from "../../src/lib/github/client";
 import { publishCheckedChange as publishCheckedChangeImpl, readLocalHead, type RemoteProject } from "../../src/lib/changes/remote";
 import { changedPage, createBranchWithPage, makeGardenRemote } from "../harness/garden";
 import * as finalSha from "../final-sha";
-import { lastSavedVersionFiles } from "../integrity/independence";
+import { lastCommitIndependence, lastSavedVersionFiles } from "../integrity/independence";
 import {
   commitTempGitFile, createTempGitRepo, runChecks, startResponseHelper, textMessage,
   toolMessage, withFakeDocker, writeFakeDocker, type ResponseHelper, type TortureCheck,
@@ -552,6 +552,25 @@ checks.push({
     } finally {
       rmSync(repo.cwd, { recursive: true, force: true });
     }
+  },
+});
+
+checks.push({
+  name: "audit/reject-mixed-application-and-verification-saved-version",
+  run: () => {
+    const result = lastCommitIndependence(["src/app/page.tsx", "verify/run-all.ts", "docs/EVIDENCE.md"]);
+    assert.equal(result.ok, false);
+    assert.deepEqual(result.applicationFiles, ["src/app/page.tsx"]);
+    assert.deepEqual(result.verificationFiles, ["verify/run-all.ts"]);
+  },
+});
+checks.push({
+  name: "audit/allow-verification-or-audit-only-saved-version",
+  run: () => {
+    const result = lastCommitIndependence(["verify/run-all.ts", "scripts/phase-audit.ts", "docs/EVIDENCE.md"]);
+    assert.equal(result.ok, true);
+    assert.deepEqual(result.applicationFiles, []);
+    assert.equal(result.verificationFiles.length, 1);
   },
 });
 

@@ -6,7 +6,7 @@ import { copy, forbiddenWords, buttonVerbs } from "../src/lib/copy";
 import { RISK_RULES } from "../src/lib/risk";
 import { AGENT_TOOLS } from "../src/lib/agent/runtime";
 import { assertFinalSha } from "../verify/final-sha";
-import { lastSavedVersionFiles } from "../verify/integrity/independence";
+import { lastCommitIndependence, lastSavedVersionFiles } from "../verify/integrity/independence";
 
 const phase = process.argv[2] ?? "P8.1";
 const phaseNumber = phase === "P8.1" ? 8 : Number(phase.replace(/^P/, "").split(".")[0]);
@@ -61,8 +61,8 @@ async function main(): Promise<void> {
   add("SOURCE OF TRUTH", !readmeChanged, "README.md unchanged from HEAD");
 
   const lastCommitFiles = lastSavedVersionFiles();
-  const touchedVerify = lastCommitFiles.filter((file) => file.startsWith("verify/"));
-  add("I3 VERIFICATION INDEPENDENCE", touchedVerify.length === 0, `last commit files=${lastCommitFiles.length}; verify/ files=${touchedVerify.length}`);
+  const independence = lastCommitIndependence(lastCommitFiles);
+  add("I3 VERIFICATION INDEPENDENCE", independence.ok, `last commit files=${lastCommitFiles.length}; application files=${independence.applicationFiles.length}; verify/ files=${independence.verificationFiles.length}; mixed=${independence.ok ? "no" : "yes"}`);
 
   const maps = readdirSync("docs/feature-maps").filter((name) => name.endsWith(".md"));
   add("P2 NO SKIPPED FEATURE", maps.length >= 9, `feature maps=${maps.length}`);

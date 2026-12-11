@@ -1314,3 +1314,56 @@ GITHUB_AUTH_TORTURE_OK checks 1
 RISK_COVERAGE_TORTURE_OK checks 1
 TORTURE_OK checks 21
 ```
+
+
+## Last-saved-version independence interpretation root fix
+
+The first merge-aware audit correctly handled hosted merge saved versions but then failed locally on a verification-and-audit-only saved version:
+
+```
+FAIL I3 VERIFICATION INDEPENDENCE: last commit files=4; verify/ files=2
+```
+
+Root cause: I3 forbids one saved version from writing both application code and the suite that judges it; it does not forbid a verification-phase or audit-phase saved version. Root fix: the audit now computes the last saved version's application files and verification files, and fails only when both are present. The full git-history independence check remains unchanged, and two adversarial saved-version checks cover both the forbidden mixed case and the allowed verification-only case.
+
+Command: `corepack pnpm verify:torture`
+Exit 0. Output:
+
+```
+
+> proofloop@1.0.0 verify:torture /home/user/proofloop
+> tsx verify/torture/cli.ts
+
+TORTURE_PASS agent-completion/content-only-answer-without-finish
+TORTURE_PASS agent-completion/max-steps-without-finish
+TORTURE_PASS agent-completion/finish-before-work
+TORTURE_PASS agent-completion/finish-with-blank-summary
+TORTURE_PASS agent-completion/finish-not-last-tool
+TORTURE_PASS agent-completion/failed-confirmation-command
+TORTURE_PASS agent-completion/valid-explicit-finish
+TORTURE_PASS exact-commit/local-branch-force-updated-after-verification
+TORTURE_PASS exact-commit/local-live-version-advanced-after-verification
+TORTURE_PASS exact-commit/github-merges-exact-sha-not-mutable-branch
+TORTURE_PASS exact-commit/github-refuses-advanced-live-version
+TORTURE_PASS exact-commit/github-refuses-changed-branch-head
+TORTURE_PASS exact-commit/github-restores-when-merge-tree-differs
+TORTURE_PASS exact-commit/local-refuses-unrelated-parent
+TORTURE_PASS exact-commit/github-refuses-unrelated-parent
+FINAL_SHA_RECORD_OK 9472250e2a79 3aeb76227dcd
+FINAL_SHA_OK 9472250e2a79 9472250e2a79
+TORTURE_PASS exact-commit/final-sha-rejects-any-later-saved-version
+TORTURE_PASS docker/network-isolation-and-loopback-bridge
+TORTURE_PASS github-auth/installation-key-resolves-real-actor
+TORTURE_PASS audit/merge-commit-does-not-look-like-written-verification
+TORTURE_PASS audit/merge-resolution-that-writes-verification-is-visible
+TORTURE_PASS audit/reject-mixed-application-and-verification-saved-version
+TORTURE_PASS audit/allow-verification-or-audit-only-saved-version
+TORTURE_PASS risk/coverage-boundaries-and-token-forms
+AGENT_COMPLETION_TORTURE_OK checks 7
+EXACT_COMMIT_TORTURE_OK checks 9
+DOCKER_ISOLATION_TORTURE_OK checks 1
+AUDIT_INDEPENDENCE_TORTURE_OK checks 4
+GITHUB_AUTH_TORTURE_OK checks 1
+RISK_COVERAGE_TORTURE_OK checks 1
+TORTURE_OK checks 23
+```

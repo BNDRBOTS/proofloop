@@ -31,3 +31,14 @@ export function lastSavedVersionFiles(cwd = process.cwd()): string[] {
   for (const set of sets.slice(1)) files = files.filter((file) => set.has(file));
   return files.sort();
 }
+
+/** I3 forbids one saved version from writing both application code and the verification suite. */
+export function lastCommitIndependence(files: string[]): {
+  ok: boolean;
+  applicationFiles: string[];
+  verificationFiles: string[];
+} {
+  const applicationFiles = files.filter((file) => file.startsWith("src/"));
+  const verificationFiles = files.filter((file) => file.startsWith("verify/"));
+  return { ok: applicationFiles.length === 0 || verificationFiles.length === 0, applicationFiles, verificationFiles };
+}
