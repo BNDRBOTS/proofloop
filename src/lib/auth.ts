@@ -1,4 +1,3 @@
-import "server-only";
 import { cookies } from "next/headers";
 import { pool } from "./db/client";
 import { decryptSecret, encryptSecret, hashSessionToken, newId, newSessionToken, sha256 } from "./crypto";

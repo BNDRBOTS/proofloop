@@ -93,6 +93,10 @@ async function main(): Promise<void> {
       const pipeline = ["src/lib/changes/service.ts", "src/lib/changes/jobs.ts", "src/lib/changes/remote.ts", "src/lib/changes/notifications.ts", "scripts/worker.ts", "src/lib/db/migrations/0003_verified_versions.sql", "src/lib/db/migrations/0004_accounts_and_remote.sql"].every((file) => existsSync(file));
       add("P6 PIPELINE AND UNDO", pipeline && evidenceText.includes("P6_TEST_OK") && evidenceText.includes("UNDO_OK") && evidenceText.includes("WORKER_ONCE_OK"), "real worker, automatic shipping, after-shipping check, one-click undo, notices, and live flow proof present");
     }
+    if (phaseNumber >= 7) {
+      const pages = ["src/app/sign-in/page.tsx", "src/app/app/page.tsx", "src/app/app/actions.ts", "src/app/app/projects/[id]/page.tsx", "src/app/app/changes/[id]/page.tsx", "src/app/app/notices/page.tsx", "src/app/app/proof/[runId]/page.tsx", "src/app/api/health/route.ts"].every((file) => existsSync(file));
+      add("P7 APPLICATION PAGES", pages && evidenceText.includes("Compiled successfully") && evidenceText.includes("P7_BROWSER_OK"), "real sign-in, project, decision, notice and proof pages; production build and browser flow proof present");
+    }
     const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
     await client.connect();
     const version = (await client.query("SELECT version()")).rows[0].version as string;

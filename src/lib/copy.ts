@@ -63,6 +63,15 @@ export const copy = {
     modelName: "Helper name",
     saveHelper: "Save these details",
     helperSaved: "Your helper details are saved. Nothing else changed.",
+    whatHappened: "What happened",
+    checkOutput: "What the checks said",
+    pagesAndActivity: "Pages and activity",
+    proofNumber: "Proof number",
+    whatIWillOpen: "What I will open",
+    whatIWillDo: "What I will do",
+    whatIWillLookFor: "What I will look for",
+    picture: "Picture",
+    noChecksYet: "The checks are not ready yet.",
     helperAddress: "Helper address",
     checksReady: "These checks are ready to use.",
     decision: "What would you like me to do?",
@@ -96,6 +105,7 @@ export const copy = {
     undone: "Undone",
     failed: "We could not finish this",
     undecidable: "We could not prove this one",
+    unprovable: "We could not prove this one",
   },
   why: {
     signIn: "This changes how people sign in, so we'd like you to look first.",
@@ -214,7 +224,7 @@ export function fill(template: string, values: Record<string, string>): string {
 
 export function statusText(status: string): string {
   const table = copy.status as Record<string, string>;
-  return table[status] ?? copy.status.preparing;
+  return table[status.toLowerCase()] ?? copy.status.preparing;
 }
 
 const plainReplacements: Record<string, string> = {
