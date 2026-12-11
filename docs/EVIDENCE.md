@@ -759,3 +759,28 @@ PHASE P8.1: DONE WITH PROOF
 NOT DONE: NONE
 ALL THINGS PASS
 ```
+
+## Pre-change forensic evidence for the four deployment gates
+
+Command: `corepack pnpm exec tsx verify/torture/run.ts`
+Exit 1 before any application fix. The new torture suite exercised an adversarial helper service, real local Git remotes, a local GitHub REST harness, a real isolated-process workspace, a temporary saved-version history, a container command harness, and the deterministic risk rules. It reported 14 failures across agent completion, exact-version shipping, own-repository exact saved version enforcement, container network isolation, and risk coverage. Key output:
+
+```
+TORTURE_FAIL agent-completion/content-only-answer-without-finish: Missing expected rejection.
+TORTURE_FAIL agent-completion/max-steps-without-finish: Missing expected rejection.
+TORTURE_FAIL agent-completion/finish-before-work: Missing expected rejection.
+TORTURE_FAIL agent-completion/finish-with-blank-summary: Missing expected rejection.
+TORTURE_FAIL agent-completion/finish-not-last-tool: Missing expected rejection.
+TORTURE_FAIL agent-completion/failed-confirmation-command: Missing expected rejection.
+TORTURE_FAIL exact-commit/local-branch-force-updated-after-verification: Missing expected rejection.
+TORTURE_FAIL exact-commit/github-merges-exact-sha-not-mutable-branch: The live save must name the exact checked version, not a movable name.
+TORTURE_FAIL exact-commit/github-refuses-advanced-live-version: Missing expected rejection.
+TORTURE_FAIL exact-commit/github-refuses-changed-branch-head: Missing expected rejection.
+TORTURE_FAIL exact-commit/github-restores-when-merge-tree-differs: Missing expected rejection.
+TORTURE_FAIL exact-commit/final-sha-rejects-any-later-saved-version: Missing expected exception.
+TORTURE_FAIL docker/network-isolation-and-loopback-bridge: spawn docker ENOENT
+TORTURE_FAIL risk/coverage-boundaries-and-token-forms: 21 classification misses
+TORTURE_FAILED 14
+```
+
+The same evidence run also showed the required-check failure on the hosted runner: `PROOFLOOP_MASTER_KEY: 0` followed by `P8_VERIFY_FAILED PROOFLOOP_MASTER_KEY must be exactly 64 hexadecimal characters (32 bytes).` The workflow value was an unquoted YAML numeric literal.
