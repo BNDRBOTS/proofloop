@@ -955,3 +955,150 @@ FINAL_SHA_OK 66222af2ac4f 66222af2ac4f
 ```
 
 The application fixes and the verification down-chain fixes were kept in separate saved versions. `README.md` remained unchanged.
+
+
+## Final audit after the root fixes
+
+Command sequence: `corepack pnpm typecheck`, `corepack pnpm verify`, `corepack pnpm final-sha`, `corepack pnpm phase-audit P8`, `corepack pnpm audit:p8.1`, `git status --short --branch`, `git log --oneline -1`
+Exit 0 for every command. Output:
+
+```
+--- TYPECHECK ---
+
+> proofloop@1.0.0 typecheck /home/user/proofloop
+> tsc --noEmit
+
+--- VERIFY ---
+
+> proofloop@1.0.0 verify /home/user/proofloop
+> tsx verify/run-all.ts
+
+MODEL_READY_EXISTS 9ee11adf7379
+PLAIN_ENGLISH_UNIT_OK copy 135 pages 13
+RISK_UNIT_OK rules 6
+FINAL_SHA_UNIT_OK 9ef5baafb8ee
+CONTRACT_UNIT_OK e7a3fde323a0
+EVIDENCE_UNIT_OK 5573f60bbea9
+AGENT_UNIT_OK read_file,write_file,list_files,run_command,finish
+SANDBOX_UNIT_OK 071379652120
+DATABASE_UNIT_OK PostgreSQL 17.12 triggers 10
+UNIT_TESTS_OK
+TORTURE_PASS agent-completion/content-only-answer-without-finish
+TORTURE_PASS agent-completion/max-steps-without-finish
+TORTURE_PASS agent-completion/finish-before-work
+TORTURE_PASS agent-completion/finish-with-blank-summary
+TORTURE_PASS agent-completion/finish-not-last-tool
+TORTURE_PASS agent-completion/failed-confirmation-command
+TORTURE_PASS agent-completion/valid-explicit-finish
+TORTURE_PASS exact-commit/local-branch-force-updated-after-verification
+TORTURE_PASS exact-commit/local-live-version-advanced-after-verification
+TORTURE_PASS exact-commit/github-merges-exact-sha-not-mutable-branch
+TORTURE_PASS exact-commit/github-refuses-advanced-live-version
+TORTURE_PASS exact-commit/github-refuses-changed-branch-head
+TORTURE_PASS exact-commit/github-restores-when-merge-tree-differs
+TORTURE_PASS exact-commit/local-refuses-unrelated-parent
+TORTURE_PASS exact-commit/github-refuses-unrelated-parent
+FINAL_SHA_RECORD_OK 0119a25fd09f a287861bf853
+FINAL_SHA_OK 0119a25fd09f 0119a25fd09f
+TORTURE_PASS exact-commit/final-sha-rejects-any-later-saved-version
+TORTURE_PASS docker/network-isolation-and-loopback-bridge
+TORTURE_PASS risk/coverage-boundaries-and-token-forms
+AGENT_COMPLETION_TORTURE_OK checks 7
+EXACT_COMMIT_TORTURE_OK checks 9
+DOCKER_ISOLATION_TORTURE_OK checks 1
+RISK_COVERAGE_TORTURE_OK checks 1
+TORTURE_OK checks 18
+CONTRACT_FLOW_OK 1ace36ca1358
+PIPELINE_FLOW_OK base 93d686885aca final e907b87501a0 live e907b87501a0
+PIPELINE_EVIDENCE_OK 7 artifacts 5f75f220c207 7 artifacts 05cd05772002 7 artifacts 265a798d0db8
+AUTO_SHIP_FLOW_OK no person in the loop
+VERIFICATION_FLOW_OK CHANGE 7 artifacts 5f75f220c207 | AFTER_SHIPPING 7 artifacts 05cd05772002 | UNDO 7 artifacts 265a798d0db8
+UNDO_FLOW_OK reverted 6212996936b4 7 artifacts 265a798d0db8
+HIGH_RISK_FLOW_OK decision a7ead750 live 5dd6c25e49c5
+FAILED_CHECK_FLOW_OK artifacts 5
+UNPROVABLE_FLOW_OK run cb0359eb
+INDEPENDENCE_FLOW_OK commits 41 verification commits 11
+FLOW_TESTS_OK
+BROWSER_APP_OK signed in as BNDRBOTS pictures 3 proof 9974ba9e25d7
+FINAL_SHA_RECORD_OK 9ef5baafb8ee ed19c2fa1969
+FINAL_SHA_OK 9ef5baafb8ee 9ef5baafb8ee
+P8_VERIFY_OK
+--- FINAL SHA ---
+
+> proofloop@1.0.0 final-sha /home/user/proofloop
+> tsx verify/final-sha-check.ts
+
+FINAL_SHA_OK 9ef5baafb8ee 9ef5baafb8ee
+--- P8 AUDIT ---
+
+> proofloop@1.0.0 phase-audit /home/user/proofloop
+> tsx scripts/phase-audit.ts P8
+
+FINAL_SHA_OK 9ef5baafb8ee 9ef5baafb8ee
+P8.1 PHASE AUDIT — P8
+PASS I2 REAL IMPLEMENTATION: forbidden marker scan over 53 source files: PASS
+PASS I7 PLAIN-ENGLISH LAW: copy strings=135 banned=0; buttons=19 non-verbs=0; pages=13 banned=0
+PASS I4 FINAL-SHA LAW: worktree clean: true
+PASS SOURCE OF TRUTH: README.md unchanged from HEAD
+PASS I3 VERIFICATION INDEPENDENCE: last commit files=1; verify/ files=0
+PASS P2 NO SKIPPED FEATURE: feature maps=9
+PASS P4 DECISIONS: substitution rows=13
+PASS P3 NO HEDGED STATUS: evidence text has no hedged status
+PASS I1 EVIDENCE LAW: pasted command output present
+PASS P1 FIX APPLICATION CODE: no verification, lint, or CI check weakened in this phase
+PASS P5 NO RAW ERRORS: error boundary and server-side logger present
+PASS P3 RISK AND GATES: deterministic risk rules=6; final-saved-version, gate, and evidence modules present
+PASS P4 SANDBOX AND AGENT: real helper tools=5; GitHub, both workspaces, checks, and container files present
+PASS P5 VERIFICATION RUNNER: real browser, sealed evidence runner, and agreed start command present
+PASS P6 PIPELINE AND UNDO: real worker, automatic shipping, after-shipping check, one-click undo, notices, and live flow proof present
+PASS P7 APPLICATION PAGES: real sign-in, project, decision, notice and proof pages; production build and browser flow proof present
+PASS P8 CI DEPLOY AND VERIFY: required checks, deployment, independent verification suite, full flows, and final-version evidence present
+PASS P8 FOUR GATE TORTURE: agent completion, exact-version shipping, own-repository exact saved version, container isolation and risk coverage all have adversarial proof
+PASS I4 EXACT SAVED VERSION: signed verification record, clean workspace, exact tree and external hosted saved version agree
+PASS I5 MERGE GATE LAW: required triggers=10 present=10; queue functions=3
+PASS I6 ROLLBACK LAW: undo gate and after-shipping job triggers present
+PASS I8 SECRETS/DATA LAW: plain-English notification constraint=1; tables=16
+PASS P6 NO ROUTINE HUMAN GATE: routine passing check enqueues shipping with no person in the loop
+PASS DATABASE: PostgreSQL 17.12
+PHASE P8: DONE WITH PROOF
+NOT DONE: NONE
+--- P8.1 AUDIT ---
+
+> proofloop@1.0.0 audit:p8.1 /home/user/proofloop
+> tsx verify/p8-1-audit.ts
+
+FINAL_SHA_OK 9ef5baafb8ee 9ef5baafb8ee
+P8.1 PHASE AUDIT — P8.1
+PASS I2 REAL IMPLEMENTATION: forbidden marker scan over 53 source files: PASS
+PASS I7 PLAIN-ENGLISH LAW: copy strings=135 banned=0; buttons=19 non-verbs=0; pages=13 banned=0
+PASS I4 FINAL-SHA LAW: worktree clean: true
+PASS SOURCE OF TRUTH: README.md unchanged from HEAD
+PASS I3 VERIFICATION INDEPENDENCE: last commit files=1; verify/ files=0
+PASS P2 NO SKIPPED FEATURE: feature maps=9
+PASS P4 DECISIONS: substitution rows=13
+PASS P3 NO HEDGED STATUS: evidence text has no hedged status
+PASS I1 EVIDENCE LAW: pasted command output present
+PASS P1 FIX APPLICATION CODE: no verification, lint, or CI check weakened in this phase
+PASS P5 NO RAW ERRORS: error boundary and server-side logger present
+PASS P3 RISK AND GATES: deterministic risk rules=6; final-saved-version, gate, and evidence modules present
+PASS P4 SANDBOX AND AGENT: real helper tools=5; GitHub, both workspaces, checks, and container files present
+PASS P5 VERIFICATION RUNNER: real browser, sealed evidence runner, and agreed start command present
+PASS P6 PIPELINE AND UNDO: real worker, automatic shipping, after-shipping check, one-click undo, notices, and live flow proof present
+PASS P7 APPLICATION PAGES: real sign-in, project, decision, notice and proof pages; production build and browser flow proof present
+PASS P8 CI DEPLOY AND VERIFY: required checks, deployment, independent verification suite, full flows, and final-version evidence present
+PASS P8 FOUR GATE TORTURE: agent completion, exact-version shipping, own-repository exact saved version, container isolation and risk coverage all have adversarial proof
+PASS I4 EXACT SAVED VERSION: signed verification record, clean workspace, exact tree and external hosted saved version agree
+PASS I5 MERGE GATE LAW: required triggers=10 present=10; queue functions=3
+PASS I6 ROLLBACK LAW: undo gate and after-shipping job triggers present
+PASS I8 SECRETS/DATA LAW: plain-English notification constraint=1; tables=16
+PASS P6 NO ROUTINE HUMAN GATE: routine passing check enqueues shipping with no person in the loop
+PASS DATABASE: PostgreSQL 17.12
+PASS P8.1 FINAL ACCEPTANCE: P0 through P8 have pasted proof; every invariant and full flow passes
+PHASE P8.1: DONE WITH PROOF
+NOT DONE: NONE
+ALL THINGS PASS
+--- STATUS ---
+## arena/130e5df8-proofloop...origin/arena/130e5df8-proofloop [ahead 7]
+--- HEAD ---
+9ef5baa Paste four-gate root-fix proof; all 18 torture checks exit 0
+```
