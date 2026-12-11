@@ -188,3 +188,47 @@ PASS DATABASE: PostgreSQL 17.12
 PHASE P2: DONE WITH PROOF
 NOT DONE: P3, P4, P5, P6, P7, P8
 ```
+
+## P3 — Deterministic risk rules, final saved version, shipping gate, evidence integrity
+
+Command: `corepack pnpm migrate`
+Exit 0. Output:
+
+```
+> proofloop@1.0.0 migrate /home/user/proofloop
+> tsx scripts/migrate.ts
+
+MIGRATION_ALREADY_APPLIED 0000_init
+MIGRATION_APPLIED 0001_owned_tables
+```
+
+Command: `corepack pnpm typecheck`
+Exit 0. Output:
+
+```
+> proofloop@1.0.0 typecheck /home/user/proofloop
+> tsc --noEmit
+
+```
+
+Command: `corepack pnpm exec tsx .scratch/p3test.ts` (real PostgreSQL 17 trigger and gate proof, scratch script removed after the run)
+Exit 0. Output:
+
+```
+RISK_RULES_OK authentication,payments,stored-person-data,removes-information,more-than-ten-files,more-than-four-hundred-lines
+FINAL_SHA_OK c95f89589bb2
+EVIDENCE_SEALED d74948ff8907
+EVIDENCE_IMMUTABLE_OK
+ROUTINE_AUTO_SHIP_OK shp_70a80b79
+ROUTINE_NO_HUMAN_GATE_OK
+FINAL_SHA_VOID_OK
+HIGH_RISK_DECISION_OK shp_83fd237f
+P3_TEST_OK
+```
+
+Command: `git log --oneline -1`
+Exit 0. Output:
+
+```
+c95f895 Add deterministic risk rules and final-version gate; migration and typecheck exit 0
+```
