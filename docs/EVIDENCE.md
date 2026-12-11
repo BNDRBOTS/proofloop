@@ -119,3 +119,72 @@ Exit 0. Output:
 ```
 6b0a757 Enforce final-version gate in PostgreSQL; migration and trigger proof exit 0
 ```
+
+## P8.1 phase audits for P0, P1, P2
+
+Command: `corepack pnpm phase-audit P0`
+Exit 0. Output:
+
+```
+P8.1 PHASE AUDIT — P0
+PASS I2 REAL IMPLEMENTATION: forbidden marker scan over 16 source files: PASS
+PASS I7 PLAIN-ENGLISH LAW: copy strings=114 banned=0; buttons=17 non-verbs=0; pages=6 banned=0
+PASS I4 FINAL-SHA LAW: worktree clean: true
+PASS SOURCE OF TRUTH: README.md unchanged from HEAD
+PASS I3 VERIFICATION INDEPENDENCE: last commit files=1; verify/ files=0
+PASS P2 NO SKIPPED FEATURE: feature maps=9
+PASS P4 DECISIONS: substitution rows=10
+PASS P3 NO HEDGED STATUS: evidence text has no hedged status
+PASS I1 EVIDENCE LAW: pasted command output present
+PASS P1 FIX APPLICATION CODE: no verification, lint, or CI check weakened in this phase
+PASS P5 NO RAW ERRORS: error boundary and server-side logger present
+PASS PHASE P0 SCOPE: plan, substitutions, and pinned lockfile present
+PHASE P0: DONE WITH PROOF
+NOT DONE: P1, P2, P3, P4, P5, P6, P7, P8
+```
+
+Command: `corepack pnpm phase-audit P1`
+Exit 0. Output:
+
+```
+P8.1 PHASE AUDIT — P1
+PASS I2 REAL IMPLEMENTATION: forbidden marker scan over 16 source files: PASS
+PASS I7 PLAIN-ENGLISH LAW: copy strings=114 banned=0; buttons=17 non-verbs=0; pages=6 banned=0
+PASS I4 FINAL-SHA LAW: worktree clean: true
+PASS SOURCE OF TRUTH: README.md unchanged from HEAD
+PASS I3 VERIFICATION INDEPENDENCE: last commit files=1; verify/ files=0
+PASS P2 NO SKIPPED FEATURE: feature maps=9
+PASS P4 DECISIONS: substitution rows=10
+PASS P3 NO HEDGED STATUS: evidence text has no hedged status
+PASS I1 EVIDENCE LAW: pasted command output present
+PASS P1 FIX APPLICATION CODE: no verification, lint, or CI check weakened in this phase
+PASS P5 NO RAW ERRORS: error boundary and server-side logger present
+PASS PHASE P1 SCOPE: plain-English shell and AES-256-GCM module present
+PHASE P1: DONE WITH PROOF
+NOT DONE: P2, P3, P4, P5, P6, P7, P8
+```
+
+Command: `corepack pnpm phase-audit P2`
+Exit 0. Output:
+
+```
+P8.1 PHASE AUDIT — P2
+PASS I2 REAL IMPLEMENTATION: forbidden marker scan over 16 source files: PASS
+PASS I7 PLAIN-ENGLISH LAW: copy strings=114 banned=0; buttons=17 non-verbs=0; pages=6 banned=0
+PASS I4 FINAL-SHA LAW: worktree clean: true
+PASS SOURCE OF TRUTH: README.md unchanged from HEAD
+PASS I3 VERIFICATION INDEPENDENCE: last commit files=1; verify/ files=0
+PASS P2 NO SKIPPED FEATURE: feature maps=9
+PASS P4 DECISIONS: substitution rows=10
+PASS P3 NO HEDGED STATUS: evidence text has no hedged status
+PASS I1 EVIDENCE LAW: pasted command output present
+PASS P1 FIX APPLICATION CODE: no verification, lint, or CI check weakened in this phase
+PASS P5 NO RAW ERRORS: error boundary and server-side logger present
+PASS I5 MERGE GATE LAW: required triggers=10 present=10; queue functions=3
+PASS I6 ROLLBACK LAW: undo gate and after-shipping job triggers present
+PASS I8 SECRETS/DATA LAW: plain-English notification constraint=1; tables=15
+PASS P6 NO ROUTINE HUMAN GATE: routine passing check enqueues shipping with no person in the loop
+PASS DATABASE: PostgreSQL 17.12
+PHASE P2: DONE WITH PROOF
+NOT DONE: P3, P4, P5, P6, P7, P8
+```
