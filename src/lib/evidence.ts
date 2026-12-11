@@ -61,7 +61,7 @@ export async function sealPassedRun(input: {
   try {
     await client.query("BEGIN");
     const stored: StoredArtifact[] = [];
-    for (const artifact of input.artifacts) {
+    for (const artifact of input.artifacts.filter((item) => item.content.length > 0)) {
       const id = newId("art");
       const digest = sha256(artifact.content);
       await client.query(
@@ -112,4 +112,47 @@ export async function readSealedRun(runId: string): Promise<{ run: SealedRun; ar
     [runId],
   );
   return { run, artifacts: artifactsResult.rows };
+}
+
+/** Record a failed check with whatever real evidence was captured. No manifest is needed for a failure. */
+export async function recordFailedRun(input: {
+  runId: string;
+  exitCode: number;
+  commandOutput: string;
+  consoleNotes: unknown[];
+  pagesOpened: unknown[];
+  networkActivity: unknown[];
+  failureReason: string;
+  artifacts: EvidenceInput[];
+}): Promise<void> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    for (const artifact of input.artifacts.filter((item) => item.content.length > 0)) {
+      await client.query(
+        `INSERT INTO evidence_artifacts (id, run_id, kind, name, mime_type, content, sha256)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [newId("art"), input.runId, artifact.kind, artifact.name, artifact.mimeType, artifact.content, sha256(artifact.content)],
+      );
+    }
+    await client.query(
+      `INSERT INTO evidence_artifacts (id, run_id, kind, name, mime_type, content, sha256)
+       VALUES ($1, $2, 'NOTE', 'what-happened.txt', 'text/plain', $3, $4)`,
+      [newId("art"), input.runId, Buffer.from(input.failureReason, "utf8"), sha256(Buffer.from(input.failureReason, "utf8"))],
+    );
+    await client.query(
+      `UPDATE verification_runs
+          SET status = 'FAILED', exit_code = $2, command_output = $3,
+              console_notes = $4::jsonb, pages_opened = $5::jsonb, network_activity = $6::jsonb,
+              failure_reason = $7, completed_at = now()
+        WHERE id = $1`,
+      [input.runId, input.exitCode, input.commandOutput, JSON.stringify(input.consoleNotes), JSON.stringify(input.pagesOpened), JSON.stringify(input.networkActivity), input.failureReason],
+    );
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }

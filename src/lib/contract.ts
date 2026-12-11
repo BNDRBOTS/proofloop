@@ -16,10 +16,11 @@ export type VerificationContract = {
   summary: string;
   steps: ContractStep[];
   commands: string[];
+  startCommand: string;
 };
 
 export function contractHash(contract: VerificationContract): string {
-  return sha256(JSON.stringify({ summary: contract.summary, steps: contract.steps, commands: contract.commands }));
+  return sha256(JSON.stringify({ summary: contract.summary, steps: contract.steps, commands: contract.commands, startCommand: contract.startCommand }));
 }
 
 /** A plain-English set of checks offered before any change is made. */
@@ -33,23 +34,26 @@ export function draftContract(projectName: string, requestText: string): Verific
       { id: "click", page: "/", action: "Use the main button", expect: "The page answers without an error", picture: true },
     ],
     commands: ["pnpm verify:unit"],
+    startCommand: "pnpm start",
   };
 }
 
 export function contractFromExistingSuite(raw: unknown): VerificationContract {
   if (raw && typeof raw === "object" && "summary" in raw && "steps" in raw && Array.isArray((raw as { steps: unknown }).steps)) {
-    const value = raw as { summary?: unknown; steps?: unknown[]; commands?: unknown };
+    const value = raw as { summary?: unknown; steps?: unknown[]; commands?: unknown; startCommand?: unknown };
     const steps = Array.isArray(value.steps) ? value.steps : [];
     return {
       summary: typeof value.summary === "string" ? value.summary : "The project's own checks",
       steps: steps.filter((step): step is ContractStep => Boolean(step && typeof step === "object" && "expect" in (step as object))),
       commands: Array.isArray(value.commands) ? value.commands.filter((item): item is string => typeof item === "string") : [],
+      startCommand: typeof value.startCommand === "string" ? value.startCommand : "pnpm start",
     };
   }
   return {
     summary: "The project's own checks",
     steps: [{ id: "existing", page: "/", action: "Open the first page", expect: "The page opens", picture: true }],
     commands: [],
+    startCommand: "pnpm start",
   };
 }
 
@@ -68,7 +72,7 @@ export async function proposeContract(projectId: string, requestText: string): P
     await tx.update(verificationContracts).set({ status: "RETIRED" }).where(and(eq(verificationContracts.projectId, projectId), eq(verificationContracts.status, "PROPOSED")));
     await tx.insert(verificationContracts).values({
       id, projectId, version, summary: contract.summary, steps: contract.steps,
-      commands: contract.commands, contractHash: contractHash(contract), status: "PROPOSED",
+      commands: contract.commands, startCommand: contract.startCommand, contractHash: contractHash(contract), status: "PROPOSED",
     });
     await tx.update(projects).set({ contractStatus: "PROPOSED" }).where(eq(projects.id, projectId));
   });
@@ -92,7 +96,7 @@ export async function recordExistingSuite(projectId: string, raw: unknown): Prom
     await tx.update(verificationContracts).set({ status: "RETIRED" }).where(eq(verificationContracts.projectId, projectId));
     await tx.insert(verificationContracts).values({
       id, projectId, version: 1, summary: contract.summary, steps: contract.steps,
-      commands: contract.commands, contractHash: contractHash(contract), status: "EXISTING", agreedAt: new Date(),
+      commands: contract.commands, startCommand: contract.startCommand, contractHash: contractHash(contract), status: "EXISTING", agreedAt: new Date(),
     });
     await tx.update(projects).set({ contractStatus: "EXISTING" }).where(eq(projects.id, projectId));
   });
@@ -107,6 +111,6 @@ export async function activeContract(projectId: string): Promise<{ id: string; h
   return {
     id: row.id,
     hash: row.contractHash,
-    contract: { summary: row.summary, steps: row.steps as ContractStep[], commands: row.commands as string[] },
+    contract: { summary: row.summary, steps: row.steps as ContractStep[], commands: row.commands as string[], startCommand: row.startCommand },
   };
 }

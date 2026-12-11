@@ -52,6 +52,7 @@ export const verificationContracts = pgTable("verification_contracts", {
   summary: text("summary").notNull(),
   steps: jsonb("steps").notNull().$type<unknown[]>().default([]),
   commands: jsonb("commands").notNull().$type<unknown[]>().default([]),
+  startCommand: text("start_command").notNull().default("pnpm start"),
   contractHash: text("contract_hash").notNull(),
   status: text("status").notNull(),
   proposedAt: timestamp("proposed_at", { withTimezone: true }).notNull().defaultNow(),

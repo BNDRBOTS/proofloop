@@ -86,6 +86,9 @@ async function main(): Promise<void> {
     if (phaseNumber >= 4) {
       add("P4 SANDBOX AND AGENT", AGENT_TOOLS.length === 5 && existsSync("src/lib/github/client.ts") && existsSync("src/lib/sandbox/docker.ts") && existsSync("src/lib/sandbox/local.ts") && existsSync("src/lib/contract.ts") && existsSync("Dockerfile") && existsSync("docker-compose.yml"), `real helper tools=${AGENT_TOOLS.length}; GitHub, both workspaces, checks, and container files present`);
     }
+    if (phaseNumber >= 5) {
+      add("P5 VERIFICATION RUNNER", existsSync("src/lib/verification/browser.ts") && existsSync("src/lib/verification/runner.ts") && readFileSync("src/lib/contract.ts", "utf8").includes("startCommand") && existsSync("src/lib/db/migrations/0002_contract_start_command.sql"), "real browser, sealed evidence runner, and agreed start command present");
+    }
     const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
     await client.connect();
     const version = (await client.query("SELECT version()")).rows[0].version as string;

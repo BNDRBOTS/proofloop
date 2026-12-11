@@ -1,4 +1,4 @@
-import { mkdir, readFile, readdir, rm, writeFile as fsWriteFile, chmod } from "node:fs/promises";
+import { appendFile, mkdir, readFile, readdir, rm, writeFile as fsWriteFile, chmod } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { InternalError } from "../errors";
 import { copy } from "../copy";
@@ -81,6 +81,7 @@ export abstract class SandboxBase implements Sandbox {
     });
     if (clone.exitCode !== 0) throw new InternalError(`I could not make a private copy of the project. ${this.redact(clone.stderr)}`);
     await mkdir(resolve(this.workspacePath, ".home"), { recursive: true });
+    await appendFile(resolve(this.workspacePath, ".git/info/exclude"), "\n.home/\n");
     const branch = `proofloop/${this.options.changeId}`;
     for (const args of [
       ["checkout", "-b", branch, this.options.baseSha],
