@@ -91,7 +91,7 @@ async function main(): Promise<void> {
     }
     if (phaseNumber >= 6) {
       const pipeline = ["src/lib/changes/service.ts", "src/lib/changes/jobs.ts", "src/lib/changes/remote.ts", "src/lib/changes/notifications.ts", "scripts/worker.ts", "src/lib/db/migrations/0003_verified_versions.sql", "src/lib/db/migrations/0004_accounts_and_remote.sql"].every((file) => existsSync(file));
-      add("P6 PIPELINE AND UNDO", pipeline && evidenceText.includes("P6_TEST_OK") && evidenceText.includes("UNDO_OK"), "real worker, automatic shipping, after-shipping check, one-click undo, notices, and live flow proof present");
+      add("P6 PIPELINE AND UNDO", pipeline && evidenceText.includes("P6_TEST_OK") && evidenceText.includes("UNDO_OK") && evidenceText.includes("WORKER_ONCE_OK"), "real worker, automatic shipping, after-shipping check, one-click undo, notices, and live flow proof present");
     }
     const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
     await client.connect();
