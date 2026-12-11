@@ -1,6 +1,7 @@
 import { mkdir, rm, chmod } from "node:fs/promises";
+import { InternalError } from "../errors";
 import { dirname, resolve } from "node:path";
-import { DockerExecutor } from "./executors";
+import { DockerExecutor, LocalExecutor } from "./executors";
 import { SandboxBase } from "./base";
 import type { SandboxOptions } from "./types";
 
@@ -11,8 +12,17 @@ export class DockerSandbox extends SandboxBase {
   }
 
   protected override async prepareWorkspace(): Promise<void> {
+    await rm(this.workspacePath, { recursive: true, force: true });
     await mkdir(this.workspacePath, { recursive: true });
     await chmod(this.workspacePath, 0o777);
+  }
+
+  override async push(branch: string): Promise<void> {
+    const result = await new LocalExecutor().exec(
+      ["git", ...this.authArgs(), "push", "origin", `+HEAD:refs/heads/${branch}`],
+      { cwd: this.workspacePath, env: this.scrubbedEnv(), timeoutMs: 180000, redact: this.redact },
+    );
+    if (result.exitCode !== 0) throw new InternalError("I could not save the changed version to GitHub.");
   }
 
   static async create(options: SandboxOptions): Promise<DockerSandbox> {
@@ -24,7 +34,7 @@ export class DockerSandbox extends SandboxBase {
     const image = options.image ?? process.env.PROOFLOOP_SANDBOX_IMAGE ?? "proofloop/sandbox:1";
     const executor = DockerExecutor.create(`proofloop-${options.id}`, workspacePath, image);
     const sandbox = new DockerSandbox(options, executor);
-    await sandbox.clone();
+    await sandbox.clone(new LocalExecutor(), false);
     return sandbox;
   }
 }

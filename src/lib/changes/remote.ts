@@ -34,19 +34,40 @@ export async function publishCheckedChange(
   project: RemoteProject,
   client: GitHubClient,
   branch: string,
+  checkedSha: string,
+  expectedBaseSha: string,
 ): Promise<string> {
-  if (project.gitUrl === client.gitUrl(project.owner, project.name)) {
-    const sha = await client.merge(project.owner, project.name, branch, project.defaultBranch);
-    if (!sha) throw new InternalError("The live saved version was not returned.");
-    return sha;
+  if (!/^[0-9a-f]{40}$/.test(checkedSha) || !/^[0-9a-f]{40}$/.test(expectedBaseSha)) {
+    throw new InternalError("The checked saved version is unreadable.");
   }
+  if (project.gitUrl === client.gitUrl(project.owner, project.name)) {
+    let merged = false;
+    try {
+      const liveSha = await client.headSha(project.owner, project.name, project.defaultBranch);
+      if (liveSha !== expectedBaseSha) throw new InternalError("The live version changed while I was checking. Nothing was shipped.");
+      const branchSha = await client.headSha(project.owner, project.name, branch);
+      if (branchSha !== checkedSha) throw new InternalError("The saved version changed after it was checked. Nothing was shipped.");
+      const checkedTree = await client.commitTreeSha(project.owner, project.name, checkedSha);
+      const mergeSha = await client.mergeExact(project.owner, project.name, checkedSha, project.defaultBranch);
+      merged = true;
+      const mergedTree = await client.commitTreeSha(project.owner, project.name, mergeSha);
+      if (mergedTree !== checkedTree) throw new InternalError("The live version is not the checked version. I put the earlier version back.");
+      return mergeSha;
+    } catch (error) {
+      if (merged) await restoreLiveVersion(project, client, expectedBaseSha);
+      throw error;
+    }
+  }
+  const liveSha = await readLocalHead(project.gitUrl, project.defaultBranch);
+  if (liveSha !== expectedBaseSha) throw new InternalError("The live version changed while I was checking. Nothing was shipped.");
   const work = await mkdtemp(join(tmpdir(), "proofloop-ship-"));
   try {
     await git(["clone", "--no-checkout", project.gitUrl, work]);
     await git(["fetch", "origin", `refs/heads/${branch}:refs/remotes/origin/${branch}`], work);
-    const sha = await git(["rev-parse", `refs/remotes/origin/${branch}`], work);
-    await git(["push", "origin", `${sha}:refs/heads/${project.defaultBranch}`], work);
-    return sha;
+    const branchSha = await git(["rev-parse", `refs/remotes/origin/${branch}`], work);
+    if (branchSha !== checkedSha) throw new InternalError("The saved version changed after it was checked. Nothing was shipped.");
+    await git(["push", "origin", `${checkedSha}:refs/heads/${project.defaultBranch}`], work);
+    return checkedSha;
   } finally {
     await rm(work, { recursive: true, force: true });
   }

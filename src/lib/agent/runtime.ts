@@ -113,7 +113,8 @@ async function executeTool(call: ToolCall, sandbox: Sandbox): Promise<{ result: 
       return { result: JSON.stringify({ stdout: output.stdout, stderr: output.stderr, exitCode: output.exitCode }), exitCode: output.exitCode, finished: false };
     }
     case "finish": {
-      const summary = stringArg(call.arguments, "summary");
+      const summary = stringArg(call.arguments, "summary").trim();
+      if (summary.length === 0) throw new InternalError("The helper finished without a plain-English summary.");
       return { result: summary, finished: true, summary };
     }
     default:
@@ -133,13 +134,15 @@ export async function runAgentLoop(input: {
   const messages: ChatMessage[] = [
     {
       role: "system",
-      content: "You are a careful coding helper. Use the provided tools to inspect the workspace, make exactly the change the person asked for, run a short command to confirm it, and then call finish. Never change the checks. Write complete files. Keep going until the change is done.",
+      content: "You are a careful coding helper. Use the provided tools to inspect the workspace, make exactly the change the person asked for, run a short command to confirm it, and then call finish last. Never change the checks. Write complete files. Keep going until the change is done.",
     },
     { role: "user", content: `Project: ${input.projectName}. Change requested: ${input.requestText}` },
   ];
   const steps: AgentStep[] = [];
   const maxSteps = input.maxSteps ?? 12;
-  let summary = "I made the change you asked for.";
+  if (maxSteps < 1) throw new InternalError("The helper needs at least one step.");
+  let successfulCommand = false;
+  let commandFailed = false;
 
   for (let step = 0; step < maxSteps; step += 1) {
     const response = await fetch(`${baseUrl}/chat/completions`, {
@@ -163,26 +166,56 @@ export async function runAgentLoop(input: {
       throw new InternalError(`The helper could not answer (${response.status}): ${detail}`);
     }
     const body = (await response.json()) as {
-      choices?: { message?: { content?: string | null; tool_calls?: { id: string; function: { name: string; arguments: string } }[] } }[];
+      choices?: { message?: { content?: string | null; tool_calls?: { id: string; type?: string; function: { name: string; arguments: string } }[] } }[];
     };
     const message = body.choices?.[0]?.message;
     if (!message) throw new InternalError("The helper sent back an empty answer.");
-    if (!message.tool_calls || message.tool_calls.length === 0) {
-      if (message.content) summary = message.content;
-      break;
+    const rawCalls = message.tool_calls;
+    if (!Array.isArray(rawCalls) || rawCalls.length === 0) {
+      throw new InternalError("The helper did not say it had finished the change.");
     }
-    messages.push({ role: "assistant", content: message.content ?? null, tool_calls: message.tool_calls.map((call) => ({ id: call.id, type: "function" as const, function: call.function })) });
-    let finished = false;
-    for (const toolCall of message.tool_calls) {
-      let args: Record<string, unknown> = {};
-      try { args = JSON.parse(toolCall.function.arguments) as Record<string, unknown>; }
+    const parsedCalls: ToolCall[] = rawCalls.map((raw) => {
+      if (!raw || typeof raw.id !== "string" || raw.id.length === 0 || !raw.function
+          || typeof raw.function.name !== "string" || typeof raw.function.arguments !== "string") {
+        throw new InternalError("The helper sent back an unusable action.");
+      }
+      let args: unknown;
+      try { args = JSON.parse(raw.function.arguments); }
       catch { throw new InternalError("The helper sent back an unusable action."); }
-      const executed = await executeTool({ id: toolCall.id, name: toolCall.function.name, arguments: args }, input.sandbox);
-      steps.push({ tool: toolCall.function.name, arguments: args, result: executed.result, exitCode: executed.exitCode });
-      messages.push({ role: "tool", tool_call_id: toolCall.id, content: executed.result });
-      if (executed.finished) { summary = executed.summary ?? summary; finished = true; break; }
+      if (!args || typeof args !== "object" || Array.isArray(args)) throw new InternalError("The helper sent back an unusable action.");
+      return { id: raw.id, name: raw.function.name, arguments: args as Record<string, unknown> };
+    });
+    const finishIndex = parsedCalls.findIndex((call) => call.name === "finish");
+    if (finishIndex >= 0 && finishIndex !== parsedCalls.length - 1) {
+      throw new InternalError("The helper tried to do more work after saying it had finished.");
     }
-    if (finished) break;
+    messages.push({
+      role: "assistant",
+      content: message.content ?? null,
+      tool_calls: parsedCalls.map((call) => ({
+        id: call.id,
+        type: "function" as const,
+        function: { name: call.name, arguments: JSON.stringify(call.arguments) },
+      })),
+    });
+    for (const call of parsedCalls) {
+      const executed = await executeTool(call, input.sandbox);
+      steps.push({ tool: call.name, arguments: call.arguments, result: executed.result, exitCode: executed.exitCode });
+      messages.push({ role: "tool", tool_call_id: call.id, content: executed.result });
+      if (call.name === "run_command") {
+        if (executed.exitCode === 0) successfulCommand = true;
+        else commandFailed = true;
+      }
+      if (executed.finished) {
+        if (!successfulCommand) throw new InternalError("The helper did not confirm the change with a clean command.");
+        if (commandFailed) throw new InternalError("The helper finished after a command did not finish cleanly.");
+        const status = await input.sandbox.runCommand("git status --porcelain", { timeoutMs: 10000 });
+        if (status.exitCode !== 0 || status.stdout.trim().length === 0) {
+          throw new InternalError("The helper said the change was complete before making one.");
+        }
+        return { summary: executed.summary ?? "", steps, toolCalls: steps.length };
+      }
+    }
   }
-  return { summary, steps, toolCalls: steps.length };
+  throw new InternalError("The helper did not say it had finished the change.");
 }

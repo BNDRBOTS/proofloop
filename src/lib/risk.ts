@@ -22,15 +22,74 @@ export type RiskRule = {
   matches: (analysis: DiffAnalysis) => boolean;
 };
 
-const AUTH_WORDS = /\b(auth|authentication|login|logon|signin|sign-in|session|password|credential|oauth|jwt)\b/i;
-const PAYMENT_WORDS = /\b(payment|payments|billing|checkout|invoice|invoices|stripe|charge|charges|subscription|refund)\b/i;
-const STORED_PERSON_WORDS = /\b(user|users|account|accounts|customer|customers|profile|profiles|order|orders|address|addresses|message|messages)\b/i;
-const REMOVES_STORED_DATA = /\b(drop\s+table|drop\s+column|truncate\s+table|delete\s+from|alter\s+table\s+[^\s]+\s+drop)\b/i;
+const AUTH_TOKENS = new Set([
+  "auth", "authentication", "authenticate", "authorization", "authorize", "login", "logon",
+  "signin", "signon", "sign", "session", "password", "credential", "oauth", "oauth2", "jwt",
+  "webauthn", "passkey", "2fa", "mfa", "identity", "identityprovider", "signinbutton",
+]);
+const PAYMENT_TOKENS = new Set([
+  "payment", "pay", "billing", "checkout", "invoice", "stripe", "charge", "subscription",
+  "refund", "paypal", "braintree", "card", "creditcard", "purchase", "price", "tax",
+]);
+const STORED_PERSON_TOKENS = new Set([
+  "user", "account", "customer", "profile", "person", "people", "order", "address",
+  "message", "email", "phone", "medical", "health", "child", "paymentmethod",
+]);
+const REMOVES_STORED_DATA = /\b(drop\s+(?:table|column)|truncate\s+table|delete\s+from|alter\s+table\s+[^\s]+\s+drop|deleted\s+file\s+mode)\b/i;
+
+function splitCamelCase(value: string): string {
+  return value
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2");
+}
+
+function singular(token: string): string | null {
+  if (token.endsWith("ies") && token.length > 4) return `${token.slice(0, -3)}y`;
+  if (token.endsWith("sses") && token.length > 5) return token.slice(0, -2);
+  if (token.endsWith("s") && token.length > 3 && !token.endsWith("ss")) return token.slice(0, -1);
+  return null;
+}
+
+/** Turn real file names, table names and owned-table names into deterministic comparable tokens. */
+function identifierTokens(value: string): Set<string> {
+  const words = splitCamelCase(value)
+    .replace(/[^a-zA-Z0-9]+/g, " ")
+    .toLowerCase()
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  const tokens = new Set<string>(words);
+  for (const word of words) {
+    const one = singular(word);
+    if (one) tokens.add(one);
+  }
+  for (let size = 2; size <= 3; size += 1) {
+    for (let i = 0; i + size <= words.length; i += 1) tokens.add(words.slice(i, i + size).join(""));
+  }
+  return tokens;
+}
+
+function anyTokenMatches(values: string[], wanted: Set<string>): boolean {
+  for (const value of values) {
+    for (const token of identifierTokens(value)) {
+      if (wanted.has(token)) return true;
+    }
+  }
+  return false;
+}
+
+function unquoteGitPath(value: string): string {
+  if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
+    return value.slice(1, -1).replace(/\\([\\"])/g, "$1");
+  }
+  return value;
+}
 
 function tableNames(text: string): string[] {
   const names = new Set<string>();
-  const ddl = /\b(?:create|alter|drop|truncate)\s+table\s+(?:if\s+(?:not\s+)?exists\s+)?["`]?([a-zA-Z_][\w]*)["`]?/gi;
-  const dml = /\b(?:delete\s+from|insert\s+into|update)\s+["`]?([a-zA-Z_][\w]*)["`]?/gi;
+  const identifier = /[`"]?(?:[a-zA-Z_][\w]*\.)?([a-zA-Z_][\w]*)[`"]?/;
+  const ddl = new RegExp(`\\b(?:create|alter|drop|truncate)\\s+table\\s+(?:if\\s+(?:not\\s+)?exists\\s+)?${identifier.source}`, "gi");
+  const dml = new RegExp(`\\b(?:delete\\s+from|insert\\s+into|update)\\s+${identifier.source}`, "gi");
   for (const regex of [ddl, dml]) {
     let match: RegExpExecArray | null;
     while ((match = regex.exec(text)) !== null) names.add(match[1].toLowerCase());
@@ -51,11 +110,12 @@ export function analyzeDiff(diffText: string, declaredOwnedTables: string[] = []
   for (const line of diffText.split(/\r?\n/)) {
     const gitHeader = /^diff --git a\/(.+?) b\/(.+)$/.exec(line);
     if (gitHeader) {
-      current = gitHeader[2];
+      current = unquoteGitPath(gitHeader[2]);
       files.add(current);
       inOwnedTablesFile = /(?:^|\/)proofloop\/owned-tables\.json$/i.test(current);
       continue;
     }
+    if (/^deleted file mode\b/i.test(line) && current) deletedFiles.add(current);
     if (line.startsWith("+++ ") && line.includes("/dev/null") && current) deletedFiles.add(current);
     if (line.startsWith("+") && !line.startsWith("+++")) {
       addedLines += 1;
@@ -86,27 +146,25 @@ export const RISK_RULES: readonly RiskRule[] = [
     id: "authentication",
     whyKey: "signIn",
     description: "Changes how people sign in or touches a sign-in table.",
-    matches: (a) => a.files.some((file) => AUTH_WORDS.test(file)) || a.ownedTables.some((table) => AUTH_WORDS.test(table)),
+    matches: (a) => anyTokenMatches([...a.files, ...a.ownedTables], AUTH_TOKENS),
   },
   {
     id: "payments",
     whyKey: "payments",
     description: "Changes how people pay or touches a payment table.",
-    matches: (a) => a.files.some((file) => PAYMENT_WORDS.test(file)) || a.ownedTables.some((table) => PAYMENT_WORDS.test(table)),
-  },
-  {
-    id: "stored-person-data",
-    whyKey: "savedInformation",
-    description: "Migrates stored information people have saved.",
-    matches: (a) =>
-      REMOVES_STORED_DATA.test(a.diffText) &&
-      (a.ownedTables.some((table) => STORED_PERSON_WORDS.test(table)) || STORED_PERSON_WORDS.test(a.diffText)),
+    matches: (a) => anyTokenMatches([...a.files, ...a.ownedTables], PAYMENT_TOKENS),
   },
   {
     id: "removes-information",
     whyKey: "removesInformation",
     description: "Removes stored information or deletes whole files.",
-    matches: (a) => a.deletedFiles.length > 0 || /\b(drop\s+table|truncate\s+table|delete\s+from)\b/i.test(a.diffText),
+    matches: (a) => a.deletedFiles.length > 0 || REMOVES_STORED_DATA.test(a.diffText),
+  },
+  {
+    id: "stored-person-data",
+    whyKey: "savedInformation",
+    description: "Migrates stored information people have saved.",
+    matches: (a) => anyTokenMatches([...a.files, ...a.ownedTables], STORED_PERSON_TOKENS),
   },
   {
     id: "more-than-ten-files",

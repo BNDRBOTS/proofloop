@@ -168,7 +168,7 @@ const autoShip: JobHandler = async (job) => {
   const gate = await explainGate(changeId, runId);
   if (!gate.allowed && change.risk_level !== "HIGH_RISK") throw new InternalError(gate.reason);
   const branch = `proofloop/${changeId}`;
-  const mergeSha = await publishCheckedChange(remote, client, branch);
+  const mergeSha = await publishCheckedChange(remote, client, branch, sha, change.base_sha);
   try {
     await registerVerifiedVersion(changeId, mergeSha);
     if (change.risk_level === "HIGH_RISK") {

@@ -71,9 +71,9 @@ export abstract class SandboxBase implements Sandbox {
     await mkdir(dirname(this.workspacePath), { recursive: true });
   }
 
-  async clone(): Promise<void> {
-    await this.prepareWorkspace();
-    const clone = await this.executor.exec(["git", ...this.authArgs(), "clone", "--no-checkout", this.options.gitUrl, this.workspacePath], {
+  async clone(cloneExecutor: CommandExecutor = this.executor, prepare = true): Promise<void> {
+    if (prepare) await this.prepareWorkspace();
+    const clone = await cloneExecutor.exec(["git", ...this.authArgs(), "clone", "--no-checkout", this.options.gitUrl, this.workspacePath], {
       cwd: dirname(this.workspacePath),
       env: this.scrubbedEnv(),
       timeoutMs: 180000,
@@ -81,7 +81,9 @@ export abstract class SandboxBase implements Sandbox {
     });
     if (clone.exitCode !== 0) throw new InternalError(`I could not make a private copy of the project. ${this.redact(clone.stderr)}`);
     await mkdir(resolve(this.workspacePath, ".home"), { recursive: true });
-    await appendFile(resolve(this.workspacePath, ".git/info/exclude"), "\n.home/\n");
+    await mkdir(resolve(this.workspacePath, ".proofloop"), { recursive: true });
+    await chmod(resolve(this.workspacePath, ".proofloop"), 0o777).catch(() => {});
+    await appendFile(resolve(this.workspacePath, ".git/info/exclude"), "\n.home/\n.proofloop/\n");
     const branch = `proofloop/${this.options.changeId}`;
     for (const args of [
       ["checkout", "-b", branch, this.options.baseSha],
@@ -144,7 +146,7 @@ export abstract class SandboxBase implements Sandbox {
     this.assertSafeCommand(command);
     const spawned = this.executor.spawn(["bash", "-lc", `ulimit -v 1048576; ${command}`], {
       cwd: this.workspacePath,
-      env: this.scrubbedEnv({ PORT: String(port), NODE_ENV: "production" }),
+      env: this.scrubbedEnv({ PORT: String(port), NODE_ENV: "production", PROOFLOOP_BRIDGE_PORT: String(port) }),
     });
     const url = `http://127.0.0.1:${port}`;
     let ready = false;

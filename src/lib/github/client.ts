@@ -142,11 +142,30 @@ export class GitHubClient {
     return commit.sha;
   }
 
-  async merge(owner: string, name: string, branch: string, baseBranch: string): Promise<string> {
+  async headSha(owner: string, name: string, branch: string): Promise<string> {
+    const safeBranch = branch.split("/").map(encodeURIComponent).join("/");
+    const result = await this.request<{ object: { sha: string } }>(
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/git/ref/heads/${safeBranch}`,
+    );
+    if (!/^[0-9a-f]{40}$/.test(result.object.sha)) throw new InternalError("GitHub returned an unreadable saved version.");
+    return result.object.sha;
+  }
+
+  async commitTreeSha(owner: string, name: string, sha: string): Promise<string> {
+    const result = await this.request<{ tree: { sha: string } }>(
+      `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/git/commits/${encodeURIComponent(sha)}`,
+    );
+    return result.tree.sha;
+  }
+
+  /** Save an exact checked saved version. A movable name is never used as the merge head. */
+  async mergeExact(owner: string, name: string, checkedSha: string, baseBranch: string): Promise<string> {
+    if (!/^[0-9a-f]{40}$/.test(checkedSha)) throw new InternalError("The checked saved version is unreadable.");
     const result = await this.request<{ sha: string }>(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/merges`, {
       method: "POST",
-      body: { base: baseBranch, head: branch, commit_message: "Ship this checked change" },
+      body: { base: baseBranch, head: checkedSha, commit_message: "Ship this checked change" },
     });
+    if (!/^[0-9a-f]{40}$/.test(result.sha)) throw new InternalError("The live saved version was not returned.");
     return result.sha;
   }
 
