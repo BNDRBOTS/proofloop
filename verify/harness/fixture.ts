@@ -62,13 +62,14 @@ export async function insertChangeWithVersion(input: {
   whyText?: string | null;
   diffText?: string;
   changeId?: string;
+  baseSha?: string;
 }): Promise<string> {
   const changeId = input.changeId ?? newId("chg");
   await pool.query(
     `INSERT INTO changes (id, project_id, requested_by, request_text, status, base_sha, risk_level,
        risk_reasons, attempts, contract_id, decision_kind, why_text)
      VALUES ($1, $2, $3, $4, $5, $6, $7, '[]'::jsonb, $8, $9, $10, $11)`,
-    [changeId, input.project.projectId, input.project.userId, input.requestText, input.status, input.sha,
+    [changeId, input.project.projectId, input.project.userId, input.requestText, input.status, input.baseSha ?? input.sha,
       input.riskLevel, input.attempts, input.project.contractId, input.decisionKind ?? null, input.whyText ?? null],
   );
   await pool.query(

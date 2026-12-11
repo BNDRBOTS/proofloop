@@ -19,6 +19,7 @@ export async function runHighRiskFlow(): Promise<void> {
     project, changeId, sha, requestText: "Change the welcome heading carefully.",
     status: "NEEDS_DECISION", riskLevel: "HIGH_RISK", attempts: 1,
     decisionKind: "SHIP_OR_STOP", whyText: copy.why.bigChange,
+    baseSha: remote.baseSha,
     diffText: "diff --git a/src/auth.ts b/src/auth.ts\n+one line\n",
   });
   const runId = await sealRunFromSource({ changeId, sha, project });

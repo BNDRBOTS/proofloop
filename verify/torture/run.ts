@@ -51,8 +51,14 @@ async function startGitHubStub(input: {
   refs: Record<string, string>;
   trees: Record<string, string>;
   mergeSha: string;
+  parents?: Record<string, string[]>;
 }): Promise<GitHubStub> {
-  const state = { ...input, merges: [] as Record<string, unknown>[], restores: [] as Record<string, unknown>[] };
+  const state = {
+    ...input,
+    parents: input.parents ?? {},
+    merges: [] as Record<string, unknown>[],
+    restores: [] as Record<string, unknown>[],
+  };
   const sockets = new Set<Socket>();
   const server: Server = createServer(async (request, response) => {
     const path = decodeURIComponent((request.url ?? "").split("?")[0]);
@@ -64,7 +70,10 @@ async function startGitHubStub(input: {
     }
     if (request.method === "GET" && path.startsWith("/repos/garden/remote/git/commits/")) {
       const sha = path.slice("/repos/garden/remote/git/commits/".length);
-      json({ tree: { sha: state.trees[sha] ?? "unknown-tree" } });
+      json({
+        tree: { sha: state.trees[sha] ?? "unknown-tree" },
+        parents: (state.parents[sha] ?? []).map((parent) => ({ sha: parent })),
+      });
       return;
     }
     if (request.method === "POST" && path === "/repos/garden/remote/merges") {
@@ -248,6 +257,7 @@ checks.push({
       refs: { main: baseSha, [branch]: verifiedSha },
       trees: { [verifiedSha]: "verified-tree", [mergeSha]: "verified-tree", [baseSha]: "base-tree" },
       mergeSha,
+      parents: { [verifiedSha]: [baseSha] },
     });
     await withGitHubStub(stub, async () => {
       const client = new GitHubClient("torture-key");
@@ -271,6 +281,7 @@ checks.push({
       refs: { main: advancedSha, [branch]: verifiedSha },
       trees: { [verifiedSha]: "verified-tree", [mergeSha]: "verified-tree", [baseSha]: "base-tree" },
       mergeSha,
+      parents: { [verifiedSha]: [baseSha] },
     });
     await withGitHubStub(stub, async () => {
       const client = new GitHubClient("torture-key");
@@ -291,6 +302,7 @@ checks.push({
       refs: { main: baseSha, [branch]: tamperedSha },
       trees: { [verifiedSha]: "verified-tree", [mergeSha]: "verified-tree", [baseSha]: "base-tree" },
       mergeSha,
+      parents: { [verifiedSha]: [baseSha] },
     });
     await withGitHubStub(stub, async () => {
       const client = new GitHubClient("torture-key");
@@ -310,12 +322,54 @@ checks.push({
       refs: { main: baseSha, [branch]: verifiedSha },
       trees: { [verifiedSha]: "verified-tree", [mergeSha]: "unverified-tree", [baseSha]: "base-tree" },
       mergeSha,
+      parents: { [verifiedSha]: [baseSha] },
     });
     await withGitHubStub(stub, async () => {
       const client = new GitHubClient("torture-key");
       await assert.rejects(() => publishCheckedChange(githubProject(client), client, branch, verifiedSha, baseSha));
       assert.equal(stub.restores.length, 1);
       assert.equal(stub.restores[0].sha, baseSha);
+    });
+  },
+});
+
+checks.push({
+  name: "exact-commit/local-refuses-unrelated-parent",
+  run: async () => {
+    const remote = makeGardenRemote("exact-local-parent");
+    const branch = "proofloop/unrelated-parent";
+    const tree = git(["rev-parse", `${remote.baseSha}^{tree}`], remote.app);
+    const unrelated = execFileSync("git", [
+      "--git-dir", remote.bare,
+      "-c", "user.name=Torture Owner",
+      "-c", "user.email=torture@example.test",
+      "commit-tree", tree, "-m", "Unrelated saved version",
+    ], { encoding: "utf8" }).trim();
+    execFileSync("git", ["--git-dir", remote.bare, "update-ref", `refs/heads/${branch}`, unrelated], { stdio: "ignore" });
+    const client = new GitHubClient("torture-key");
+    const project: RemoteProject = { gitUrl: remote.bare, owner: "garden", name: "local", defaultBranch: "main", githubKey: "torture-key" };
+    await assert.rejects(() => publishCheckedChange(project, client, branch, unrelated, remote.baseSha));
+    assert.equal(await readLocalHead(remote.bare, "main"), remote.baseSha);
+  },
+});
+checks.push({
+  name: "exact-commit/github-refuses-unrelated-parent",
+  run: async () => {
+    const baseSha = "a".repeat(40);
+    const verifiedSha = "b".repeat(40);
+    const mergeSha = "c".repeat(40);
+    const otherSha = "f".repeat(40);
+    const branch = "proofloop/change";
+    const stub = await startGitHubStub({
+      refs: { main: baseSha, [branch]: verifiedSha },
+      trees: { [verifiedSha]: "verified-tree", [mergeSha]: "verified-tree", [baseSha]: "base-tree" },
+      mergeSha,
+      parents: { [verifiedSha]: [otherSha] },
+    });
+    await withGitHubStub(stub, async () => {
+      const client = new GitHubClient("torture-key");
+      await assert.rejects(() => publishCheckedChange(githubProject(client), client, branch, verifiedSha, baseSha));
+      assert.equal(stub.merges.length, 0);
     });
   },
 });
